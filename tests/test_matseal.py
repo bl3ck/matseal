@@ -550,6 +550,13 @@ def test_saved_reports_match_schemas_and_paper_invariants() -> None:
     assert mgv["gnn_poison_eval"]["clean_verified"]["coverage"] >= 0.94
     assert mgv["gnn_poison_eval"]["calibrator_qhat_tamper"]["coverage"] < 0.75
 
+    full_path = repo_root / "reports" / "matseal_full_scale_93902.json"
+    assert full_path.exists()
+    full = json.loads(full_path.read_text(encoding="utf-8"))
+    assert full["record_count"] == 93902
+    assert full["proof_steps"] == 17
+    assert len(full["pqc"]) == 3
+
 
 def test_torch_like_tensor_duck_typing(tmp_path: Path) -> None:
     class _FakeTorchTensor:
