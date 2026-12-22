@@ -157,20 +157,24 @@ We evaluate \textbf{MatPoisonBench} across $7{,}069$ real materials records ($5{
   \item \textbf{A4 Weight / \texttt{calibrator.json} / stale root swap ($20$ trials):} $0\%$ baseline rejection vs.\ $\mathbf{100\%}$ rejection via signed MBOM.
 \end{itemize}
 
-At $N=5{,}000$ crystal records, RFC 6962 tree construction executes in $3.74\,\text{ms}$, single inclusion proof generation and verification requires $0.028\,\text{ms}$ ($13$ steps, $1{,}526\,\text{B}$ JSON), and FIPS 204 signing/verification overhead remains dataset-size invariant (Table~\ref{tab:pqc_scale}).
+At $N=5{,}000$ crystal records, RFC 6962 tree construction executes in $3.74\,\text{ms}$ and single inclusion proof generation and verification requires $0.028\,\text{ms}$ ($13$ steps, $1{,}526\,\text{B}$ JSON). Scaling across the full $N=93{,}902$ JARVIS-DFT-3D corpus completes one-time \texttt{matseal-struct-v3} ingestion in $209.02\,\text{s}$ ($2.23\,\text{ms/crystal}$), builds the $17$-level Merkle tree in $72.80\,\text{ms}$, generates and verifies single inclusion proofs in $0.993\,\text{ms}$ ($1{,}930\,\text{B}$), and keeps FIPS 204 signing/verification overhead dataset-size invariant (Table~\ref{tab:pqc_scale}).
 
 \begin{table*}[t]
 \centering
-\caption{Measured NIST FIPS 204 ML-DSA root signing, verification latency, and envelope sizes across $N=5{,}000$ JARVIS-DFT-3D records.}
+\caption{Measured Merkle tree and NIST FIPS 204 ML-DSA signing/verification latency across $N=5{,}000$ and full $N=93{,}902$ JARVIS-DFT-3D splits.}
 \label{tab:pqc_scale}
-\resizebox{0.92\textwidth}{!}{%
-\begin{tabular}{lccccc}
+\resizebox{0.96\textwidth}{!}{%
+\begin{tabular}{lccccccc}
 \toprule
-Algorithm & Security Level & Envelope Bytes & Sign Latency & Verify (\texttt{pqcrypto}) & Verify (pure \texttt{mldsa}) \\
+Dataset Scale & Merkle Build & Proof ($O(\log N)$) & Algorithm & Envelope & Sign & Verify (\texttt{pqcrypto}) & Verify (\texttt{mldsa}) \\
 \midrule
-\texttt{ML-DSA-44} & NIST Category 2 & $3{,}582\,\text{B}$ & $2.828\,\text{ms}$ & $0.065\,\text{ms}$ & $5.396\,\text{ms}$ \\
-\texttt{ML-DSA-65} & NIST Category 3 & $4{,}766\,\text{B}$ & $3.924\,\text{ms}$ & $0.096\,\text{ms}$ & $7.627\,\text{ms}$ \\
-\texttt{ML-DSA-87} & NIST Category 5 & $6{,}526\,\text{B}$ & $5.511\,\text{ms}$ & $0.146\,\text{ms}$ & $11.623\,\text{ms}$ \\
+$N=5{,}000$ & $3.74\,\text{ms}$ & $0.028\,\text{ms}$ ($13$ steps) & \texttt{ML-DSA-44} & $3{,}582\,\text{B}$ & $2.828\,\text{ms}$ & $0.065\,\text{ms}$ & $5.396\,\text{ms}$ \\
+$N=5{,}000$ & $3.74\,\text{ms}$ & $0.028\,\text{ms}$ ($13$ steps) & \texttt{ML-DSA-65} & $4{,}766\,\text{B}$ & $3.924\,\text{ms}$ & $0.096\,\text{ms}$ & $7.627\,\text{ms}$ \\
+$N=5{,}000$ & $3.74\,\text{ms}$ & $0.028\,\text{ms}$ ($13$ steps) & \texttt{ML-DSA-87} & $6{,}526\,\text{B}$ & $5.511\,\text{ms}$ & $0.146\,\text{ms}$ & $11.623\,\text{ms}$ \\
+\midrule
+$N=93{,}902$ & $72.80\,\text{ms}$ & $0.993\,\text{ms}$ ($17$ steps) & \texttt{ML-DSA-44} & $3{,}583\,\text{B}$ & $3.086\,\text{ms}$ & $0.108\,\text{ms}$ & $6.313\,\text{ms}$ \\
+$N=93{,}902$ & $72.80\,\text{ms}$ & $0.993\,\text{ms}$ ($17$ steps) & \texttt{ML-DSA-65} & $4{,}767\,\text{B}$ & $4.288\,\text{ms}$ & $0.113\,\text{ms}$ & $7.728\,\text{ms}$ \\
+$N=93{,}902$ & $72.80\,\text{ms}$ & $0.993\,\text{ms}$ ($17$ steps) & \texttt{ML-DSA-87} & $6{,}527\,\text{B}$ & $5.740\,\text{ms}$ & $0.197\,\text{ms}$ & $11.547\,\text{ms}$ \\
 \bottomrule
 \end{tabular}%
 }
@@ -198,6 +202,9 @@ Unauthenticated weight scale corruption ($-35\%$) & $\mathbf{0.4540}$ & $\mathbf
 \end{tabular}%
 }
 \end{table*}
+
+\subsection{Scope and Limitations}
+To guarantee bounded canonicalization time on large disordered supercells, \texttt{matseal-struct-v3} invokes \texttt{spglib} symmetry identification only when the Niggli-reduced cell contains at most $32$ atomic sites; chiral enantiomorphs whose reduced cell exceeds $32$ atoms fall back to $0.001\,\text{\AA}$ pairwise distance-spectrum and lattice-invariant hashing. Likewise, \texttt{pint} unit conversion currently defines canonical SI targets for band gap ($\text{eV}$), formation energy ($\text{eV/atom}$), bulk modulus ($\text{GPa}$), and density ($\text{g/cm}^3$), passing through normalized unit strings for additional custom property schemas.
 
 \clearpage
 \onecolumn

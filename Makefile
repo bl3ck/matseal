@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup install check test lint fmt format build bench paper clean
+.PHONY: help setup install check test lint fmt format build bench paper arxiv clean
 
 VENV ?= .venv
 PYTHON ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3)
@@ -17,6 +17,7 @@ help:
 	@echo "  make build         Build wheel distribution into dist/"
 	@echo "  make bench         Run MatPoisonBench offline benchmark suite"
 	@echo "  make paper         Compile paper/main.pdf via pdflatex + bibtex"
+	@echo "  make arxiv         Build and verify artifacts/matseal_arxiv_submission.tar.gz"
 	@echo "  make clean         Remove build and cache artifacts"
 
 setup: install
@@ -49,6 +50,15 @@ paper:
 	cd paper && pdflatex -interaction=nonstopmode main.tex > /dev/null && bibtex main > /dev/null && pdflatex -interaction=nonstopmode main.tex > /dev/null && pdflatex -interaction=nonstopmode main.tex > /dev/null
 	@rm -f paper/main.aux paper/main.blg paper/main.log paper/main.out
 	@echo "Built paper/main.pdf"
+
+arxiv: paper
+	@mkdir -p artifacts
+	cd paper && tar -czf ../artifacts/matseal_arxiv_submission.tar.gz main.tex main.bbl
+	@rm -rf /tmp/ms_arxiv_check && mkdir -p /tmp/ms_arxiv_check
+	tar -xzf artifacts/matseal_arxiv_submission.tar.gz -C /tmp/ms_arxiv_check
+	cd /tmp/ms_arxiv_check && pdflatex -interaction=nonstopmode main.tex > /dev/null && pdflatex -interaction=nonstopmode main.tex > /dev/null
+	@rm -rf /tmp/ms_arxiv_check
+	@echo "Verified isolated arXiv tarball in artifacts/matseal_arxiv_submission.tar.gz"
 
 clean:
 	rm -rf build dist .pytest_cache .ruff_cache src/*.egg-info
