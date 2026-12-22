@@ -11,8 +11,9 @@ import pytest
 from pymatgen.core import Lattice, Structure
 from safetensors.numpy import save_file as save_safetensors_numpy
 
-from matseal.bench import generate_synthetic_records, run_poison_bench
+from matseal.bench import BenchReport, generate_synthetic_records, run_poison_bench
 from matseal.canonical import (
+    _symmetry_number,
     canonical_digest,
     canonicalize_record,
     canonicalize_structure,
@@ -426,3 +427,125 @@ def test_matpoison_bench_and_cli(tmp_path: Path, capsys: pytest.CaptureFixture[s
     parsed = json.loads(out_report.read_text(encoding="utf-8"))
     assert parsed["calibrator_binding_verified"] is True
     assert len(parsed["scale_benchmarks"]) == 2
+
+
+def test_large_supercell_symmetry_guard() -> None:
+    supercell = _sample_structure() * [2, 2, 2]
+    assert len(supercell) == 40
+    assert _symmetry_number(supercell) == 0
+    assert canonicalize_structure(supercell.to(fmt="cif")) == canonicalize_structure(
+        supercell.to(fmt="poscar")
+    )
+
+
+def test_mbom_missing_calibrator_and_key_id_rejection(tmp_path: Path) -> None:
+    kp = generate_keypair("ML-DSA-44")
+    cal = tmp_path / "calibrator.json"
+    cal.write_text(json.dumps({"qhat": 1.5}), encoding="utf-8")
+
+    tensors = {"w": np.array([[1.0, 2.0]], dtype=np.float32)}
+    w_path, m_path, _ = seal_tensors(
+        tensors,
+        out_dir=tmp_path / "out",
+        keypair=kp,
+        model_arch="GuardNet",
+        calibrator_path=cal,
+    )
+
+    with pytest.raises(FileNotFoundError, match="calibrator artifact verification"):
+        load_verified_tensors(m_path, kp.public_key, calibrator_path=None)
+
+    with pytest.raises(ValueError, match="ML-DSA signature"):
+        load_verified_tensors(
+            m_path,
+            kp.public_key,
+            calibrator_path=cal,
+            expected_key_id="0000000000000000",
+        )
+
+    # Replacing signed weights file with schema-incompatible valid safetensors fails SHA-256
+    save_safetensors_numpy({"other": np.array([1.0], dtype=np.float32)}, str(w_path))
+    with pytest.raises(ValueError, match="Safetensors weights SHA-256 mismatch"):
+        load_verified_tensors(m_path, kp.public_key, calibrator_path=cal)
+
+
+def test_cli_digest_and_tamper_exit_codes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    keys_dir = tmp_path / "keys"
+    assert cli_main(["keygen", "--out-dir", str(keys_dir), "--prefix", "neg"]) == 0
+    capsys.readouterr()
+
+    rec_file = tmp_path / "single.json"
+    rec_file.write_text(
+        json.dumps(
+            {
+                "formula": "O3Fe2",
+                "property_type": "band_gap",
+                "value": 2100.0,
+                "unit": "meV",
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert cli_main(["digest", "--input", str(rec_file)]) == 0
+    digest_out = json.loads(capsys.readouterr().out)
+    assert digest_out["canonical_record"]["reduced_formula"] == "Fe2O3"
+    assert digest_out["canonical_record"]["canonical_value"] == pytest.approx(2.1)
+
+    records_path = tmp_path / "ds.jsonl"
+    records_path.write_text(rec_file.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    bundle_path = tmp_path / "ds.sig.json"
+    assert (
+        cli_main(
+            [
+                "sign-dataset",
+                "--records",
+                str(records_path),
+                "--secret-key",
+                str(keys_dir / "neg.sk.json"),
+                "--out",
+                str(bundle_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # Tamper a record inside signed bundle -> verify-subset must exit 1
+    bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+    bundle["records"][0]["record"]["canonical_value"] = 99.0
+    bundle_path.write_text(json.dumps(bundle), encoding="utf-8")
+    assert (
+        cli_main(
+            [
+                "verify-subset",
+                "--bundle",
+                str(bundle_path),
+                "--public-key",
+                str(keys_dir / "neg.pk.json"),
+            ]
+        )
+        == 1
+    )
+    capsys.readouterr()
+
+
+def test_saved_reports_match_schemas_and_paper_invariants() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    bench_path = repo_root / "reports" / "matpoison_bench_report.json"
+    mgv_path = repo_root / "reports" / "matgraphverify_provenance_report.json"
+
+    assert bench_path.exists()
+    bench = BenchReport.model_validate_json(bench_path.read_text(encoding="utf-8"))
+    assert bench.record_count == 7069
+    assert bench.calibrator_binding_verified is True
+    assert all(inv.matseal_rate == 1.0 for inv in bench.representation_invariance)
+    assert all(atk.matseal_rate == 1.0 for atk in bench.poison_attacks)
+
+    assert mgv_path.exists()
+    mgv = json.loads(mgv_path.read_text(encoding="utf-8"))
+    assert len(mgv["sealed_checkpoints"]) == 3
+    assert all(c["max_abs_diff"] == 0.0 for c in mgv["sealed_checkpoints"])
+    assert mgv["gnn_poison_eval"]["clean_verified"]["coverage"] >= 0.94
+    assert mgv["gnn_poison_eval"]["calibrator_qhat_tamper"]["coverage"] < 0.75
