@@ -1,5 +1,8 @@
 # MatSeal
 
+[![PyPI version](https://img.shields.io/pypi/v/matseal.svg)](https://pypi.org/project/matseal/)
+[![CI](https://github.com/bl3ck/matseal/actions/workflows/ci.yml/badge.svg)](https://github.com/bl3ck/matseal/actions/workflows/ci.yml)
+
 Post-quantum cryptographic provenance, canonical crystal Merkle proofs, and zero-pickle artifact sealing for materials informatics.
 
 ## Overview
@@ -13,7 +16,23 @@ Materials machine learning pipelines frequently exchange crystal structures acro
 
 ## Installation
 
+Install from [PyPI](https://pypi.org/project/matseal/):
+
 ```bash
+pip install matseal
+```
+
+With optional PyTorch tensor conversion support (`model.state_dict()`):
+
+```bash
+pip install "matseal[torch]"
+```
+
+### From Source (Development & Benchmarks)
+
+```bash
+git clone https://github.com/bl3ck/matseal.git
+cd matseal
 make setup
 source .venv/bin/activate
 ```
@@ -76,6 +95,10 @@ manifest, numpy_state_dict = load_verified_tensors(
     expected_dataset_root=signed_dataset_root,
 )
 ```
+
+## Paper
+
+The preprint source and compiled PDF are available in [`paper/main.tex`](https://github.com/bl3ck/matseal/blob/main/paper/main.tex) and [`paper/main.pdf`](https://github.com/bl3ck/matseal/blob/main/paper/main.pdf).
 
 ## License
 
