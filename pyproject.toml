@@ -26,8 +26,10 @@ torch = [
     "torch>=2.4",
 ]
 dev = [
+    "build>=1.2",
     "pytest>=8.0",
     "ruff>=0.8",
+    "setuptools>=68",
 ]
 
 [project.urls]
