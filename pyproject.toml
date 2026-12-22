@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "matseal"
+version = "0.1.0"
+description = "Post-quantum cryptographic provenance, canonical crystal Merkle proofs, and zero-pickle artifact sealing for materials informatics"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Tanue Eugen-Bleck Mbunwo" }]
+dependencies = [
+    "mldsa>=1.0",
+    "numpy>=1.26",
+    "pint>=0.24",
+    "pqcrypto>=1.0",
+    "pydantic>=2.10",
+    "pymatgen-core>=2026.1",
+    "safetensors>=0.8",
+    "spglib>=2.5",
+]
+
+[project.optional-dependencies]
+torch = [
+    "torch>=2.4",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[project.urls]
+Repository = "https://github.com/bl3ck/matseal"
+
+[project.scripts]
+matseal = "matseal.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
