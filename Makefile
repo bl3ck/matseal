@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup install check test lint fmt format bench clean
+.PHONY: help setup install check test lint fmt format bench paper clean
 
 VENV ?= .venv
 PYTHON ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3)
@@ -15,6 +15,7 @@ help:
 	@echo "  make lint          Run ruff checks"
 	@echo "  make fmt           Format src and tests with ruff"
 	@echo "  make bench         Run MatPoisonBench offline benchmark suite"
+	@echo "  make paper         Compile paper/main.pdf via pdflatex + bibtex"
 	@echo "  make clean         Remove build and cache artifacts"
 
 setup: install
@@ -39,6 +40,11 @@ format:
 
 bench:
 	$(PYTHON) -m matseal.cli bench --sizes 100 500 2000 --trials 50
+
+paper:
+	cd paper && pdflatex -interaction=nonstopmode main.tex > /dev/null && bibtex main > /dev/null && pdflatex -interaction=nonstopmode main.tex > /dev/null && pdflatex -interaction=nonstopmode main.tex > /dev/null
+	@rm -f paper/main.aux paper/main.blg paper/main.log paper/main.out
+	@echo "Built paper/main.pdf"
 
 clean:
 	rm -rf build dist .pytest_cache .ruff_cache src/*.egg-info

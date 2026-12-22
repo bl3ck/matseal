@@ -9,3 +9,9 @@ build/
 .env
 *.sk.json
 artifacts/
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.pdf
