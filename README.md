@@ -46,6 +46,37 @@ matseal verify-model --manifest ./sealed/matseal_mbom.sig.json --public-key ./ke
 make bench
 ```
 
+## Framework Integration (PyTorch & Conformal GNNs)
+
+`seal_tensors` natively converts NumPy arrays and PyTorch tensors (`model.state_dict()`) directly into `safetensors` without importing `pickle` or requiring a hard `torch` runtime dependency:
+
+```python
+from pathlib import Path
+from matseal import generate_keypair, load_verified_tensors, seal_tensors
+
+kp = generate_keypair("ML-DSA-65")
+
+# Seal PyTorch GNN weights, conformal calibrator JSON, and dataset Merkle root
+weights_path, manifest_path, envelope = seal_tensors(
+    model.state_dict(),
+    out_dir=Path("./sealed"),
+    keypair=kp,
+    model_arch="CrystalPlausibilityGNN",
+    dataset_merkle_root=signed_dataset_root,
+    dataset_record_count=93902,
+    calibrator_path=Path("./calibrator.json"),
+)
+
+# Verify ML-DSA signature, hashes, schema, and dataset binding before loading weights
+manifest, numpy_state_dict = load_verified_tensors(
+    manifest_path,
+    kp.public_key,
+    calibrator_path=Path("./calibrator.json"),
+    expected_key_id=kp.key_id,
+    expected_dataset_root=signed_dataset_root,
+)
+```
+
 ## License
 
 MIT License. See [LICENSE](LICENSE).

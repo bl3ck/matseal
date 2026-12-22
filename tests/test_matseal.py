@@ -549,3 +549,29 @@ def test_saved_reports_match_schemas_and_paper_invariants() -> None:
     assert all(c["max_abs_diff"] == 0.0 for c in mgv["sealed_checkpoints"])
     assert mgv["gnn_poison_eval"]["clean_verified"]["coverage"] >= 0.94
     assert mgv["gnn_poison_eval"]["calibrator_qhat_tamper"]["coverage"] < 0.75
+
+
+def test_torch_like_tensor_duck_typing(tmp_path: Path) -> None:
+    class _FakeTorchTensor:
+        def __init__(self, arr: np.ndarray) -> None:
+            self._arr = arr
+
+        def detach(self) -> _FakeTorchTensor:
+            return self
+
+        def cpu(self) -> _FakeTorchTensor:
+            return self
+
+        def numpy(self) -> np.ndarray:
+            return self._arr
+
+    kp = generate_keypair("ML-DSA-65")
+    expected_w = np.array([[0.25, -0.5], [1.25, 0.75]], dtype=np.float32)
+    _, manifest_path, _ = seal_tensors(
+        {"convs.0.weight": _FakeTorchTensor(expected_w)},
+        out_dir=tmp_path / "torch_sealed",
+        keypair=kp,
+        model_arch="CrystalPlausibilityGNN",
+    )
+    _, loaded = load_verified_tensors(manifest_path, kp.public_key)
+    np.testing.assert_allclose(loaded["convs.0.weight"], expected_w)
