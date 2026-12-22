@@ -1,0 +1,428 @@
+"""Unit and end-to-end integration tests for MatSeal."""
+
+from __future__ import annotations
+
+import json
+import stat
+from pathlib import Path
+
+import numpy as np
+import pytest
+from pymatgen.core import Lattice, Structure
+from safetensors.numpy import save_file as save_safetensors_numpy
+
+from matseal.bench import generate_synthetic_records, run_poison_bench
+from matseal.canonical import (
+    canonical_digest,
+    canonicalize_record,
+    canonicalize_structure,
+    normalize_quantity,
+)
+from matseal.cli import main as cli_main
+from matseal.merkle import (
+    MerkleProof,
+    ProofStep,
+    build_merkle_tree,
+    generate_proof,
+    verify_proof,
+)
+from matseal.pqc import (
+    PqcAlgorithm,
+    generate_keypair,
+    load_public_key,
+    load_secret_key,
+    save_keypair,
+    sign_envelope,
+    verify_envelope,
+)
+from matseal.weights import load_verified_tensors, seal_tensors
+
+
+def _sample_structure() -> Structure:
+    lattice = Lattice.cubic(4.2)
+    return Structure(lattice, ["Fe", "Fe", "O", "O", "O"], [
+        [0.0, 0.0, 0.0],
+        [0.5, 0.5, 0.5],
+        [0.5, 0.0, 0.0],
+        [0.0, 0.5, 0.0],
+        [0.0, 0.0, 0.5],
+    ])
+
+
+def test_normalize_quantity_units() -> None:
+    val_ev, unit_ev = normalize_quantity("band_gap", 1500.0, "meV")
+    assert unit_ev == "eV"
+    assert val_ev == pytest.approx(1.5, rel=1e-9)
+
+    val_fe, unit_fe = normalize_quantity("formation_energy", -1250.0, "meV / atom")
+    assert unit_fe == "eV/atom"
+    assert val_fe == pytest.approx(-1.25, rel=1e-9)
+
+    val_dens, unit_dens = normalize_quantity("density", 5240.0, "kg / m ** 3")
+    assert unit_dens == "g/cm^3"
+    assert val_dens == pytest.approx(5.24, rel=1e-9)
+
+    val_custom, unit_custom = normalize_quantity("custom_prop", 1.2345678, " arb ")
+    assert unit_custom == "arb"
+    assert val_custom == pytest.approx(1.234568, rel=1e-9)
+
+
+def test_canonicalize_structure_invariance_across_formats_and_noise() -> None:
+    s1 = _sample_structure()
+    d1 = canonicalize_structure(s1)
+    d_dict = canonicalize_structure(s1.as_dict())
+    d_cif = canonicalize_structure(s1.to(fmt="cif"))
+    d_poscar = canonicalize_structure(s1.to(fmt="poscar"))
+
+    assert d1 == d_dict == d_cif == d_poscar
+
+    # Small numerical jitter well below rounding tolerance stays canonical.
+    s_noisy = Structure(
+        Lattice.cubic(4.2 + 1e-7),
+        ["Fe", "Fe", "O", "O", "O"],
+        [[c + 1e-7 for c in site.frac_coords] for site in s1],
+    )
+    assert canonicalize_structure(s_noisy) == d1
+
+    # Genuine atomic displacement (0.05 fractional shift) must change the digest.
+    s_perturbed = s1.copy()
+    s_perturbed.translate_sites([0], [0.05, 0.0, 0.0], frac_coords=True)
+    assert canonicalize_structure(s_perturbed) != d1
+
+
+def test_chiral_enantiomorph_separation() -> None:
+    lat = Lattice.hexagonal(4.91, 5.40)
+    s_right = Structure.from_spacegroup(
+        "P3_121", lat, ["Si", "O"], [[0.47, 0.0, 0.0], [0.41, 0.27, 0.12]]
+    )
+    s_left = Structure.from_spacegroup(
+        "P3_221", lat, ["Si", "O"], [[0.47, 0.0, 0.0], [0.41, 0.27, 0.88]]
+    )
+    assert s_right.composition.reduced_formula == s_left.composition.reduced_formula
+    assert canonicalize_structure(s_right) != canonicalize_structure(s_left)
+
+
+def test_canonical_digest_invariance_and_source_id_isolation() -> None:
+    s = _sample_structure()
+    rec_a = {
+        "formula": "O3Fe2",
+        "property_type": "band_gap",
+        "value": 2100.0,
+        "unit": "meV",
+        "method_fidelity": "PBE",
+        "structure": s.to(fmt="cif"),
+        "source_id": "mp-123",
+    }
+    rec_b = {
+        "formula": "Fe4O6",
+        "property_type": "band_gap",
+        "value": 2.1,
+        "unit": "eV",
+        "method_fidelity": "PBE",
+        "structure": s.to(fmt="poscar"),
+        "source_id": "jarvis-999",
+    }
+    canon_a = canonicalize_record(rec_a)
+    canon_b = canonicalize_record(rec_b)
+    assert canon_a.reduced_formula == "Fe2O3"
+    assert canon_a == canon_b
+    assert canonical_digest(rec_a) == canonical_digest(rec_b)
+    assert canonical_digest(rec_a, include_source_id=True) != canonical_digest(
+        rec_b, include_source_id=True
+    )
+
+
+@pytest.mark.parametrize("size", [1, 3, 5, 8])
+def test_merkle_tree_proofs_and_tamper_resistance(size: int) -> None:
+    leaves = [
+        canonical_digest(
+            {
+                "formula": f"Fe{idx + 1}O{idx + 2}",
+                "property_type": "band_gap",
+                "value": 1.0 + 0.25 * idx,
+                "unit": "eV",
+            }
+        )
+        for idx in range(size)
+    ]
+    tree = build_merkle_tree(leaves)
+    assert tree.tree_size == size
+
+    for idx, leaf in enumerate(leaves):
+        proof = generate_proof(tree, idx, leaf)
+        assert verify_proof(proof, expected_root=tree.root_hex)
+
+        # Leaf tamper detection
+        tampered_leaf = ("0" if leaf[0] != "0" else "1") + leaf[1:]
+        bad_proof = MerkleProof(
+            leaf_index=proof.leaf_index,
+            tree_size=proof.tree_size,
+            leaf_digest=tampered_leaf,
+            root_hex=proof.root_hex,
+            steps=proof.steps,
+        )
+        assert not verify_proof(bad_proof, expected_root=tree.root_hex)
+
+    # Wrong expected root fails
+    p0 = generate_proof(tree, 0, leaves[0])
+    assert not verify_proof(p0, expected_root="f" * 64)
+
+    # Second-preimage sanity: sibling hash modification fails
+    if p0.steps:
+        step0 = p0.steps[0]
+        flipped = ("a" if step0.sibling_hex[0] != "a" else "b") + step0.sibling_hex[1:]
+        bad_step_proof = MerkleProof(
+            leaf_index=p0.leaf_index,
+            tree_size=p0.tree_size,
+            leaf_digest=p0.leaf_digest,
+            root_hex=p0.root_hex,
+            steps=[ProofStep(sibling_hex=flipped, position=step0.position), *p0.steps[1:]],
+        )
+        assert not verify_proof(bad_step_proof, expected_root=tree.root_hex)
+
+
+@pytest.mark.parametrize("algorithm", ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"])
+def test_pqc_keygen_persistence_and_cross_backend_verify(
+    tmp_path: Path, algorithm: PqcAlgorithm
+) -> None:
+    kp = generate_keypair(algorithm)
+    pub_path, sec_path = save_keypair(kp, tmp_path, prefix="lab")
+
+    sec_mode = stat.S_IMODE(sec_path.stat().st_mode)
+    assert sec_mode == 0o600
+
+    loaded_alg, loaded_id, loaded_pk = load_public_key(pub_path)
+    loaded_kp = load_secret_key(sec_path)
+    assert loaded_alg == algorithm
+    assert loaded_id == kp.key_id == loaded_kp.key_id
+    assert loaded_pk == kp.public_key
+
+    payload = {"dataset_root": "ab" * 32, "count": 42}
+    envelope = sign_envelope(payload, loaded_kp)
+    assert verify_envelope(envelope, loaded_pk, expected_key_id=loaded_id, backend="pqcrypto")
+    assert verify_envelope(envelope, loaded_pk, expected_key_id=loaded_id, backend="mldsa")
+
+    # Payload tamper rejection
+    tampered = envelope.model_copy(deep=True)
+    tampered.payload["count"] = 999
+    assert not verify_envelope(tampered, loaded_pk)
+
+    # Signature bit flip rejection across both backends
+    sig_raw = bytearray.fromhex(
+        __import__("base64").b64decode(envelope.signature_b64).hex()
+    )
+    sig_raw[10] ^= 0xFF
+    bad_sig_env = envelope.model_copy(
+        update={"signature_b64": __import__("base64").b64encode(bytes(sig_raw)).decode("ascii")}
+    )
+    assert not verify_envelope(bad_sig_env, loaded_pk, backend="pqcrypto")
+    assert not verify_envelope(bad_sig_env, loaded_pk, backend="mldsa")
+
+
+def test_weights_seal_and_tamper_rejection(tmp_path: Path) -> None:
+    kp = generate_keypair("ML-DSA-65")
+    calibrator = tmp_path / "calibrator.json"
+    calibrator.write_text(json.dumps({"qhat": 0.14}), encoding="utf-8")
+
+    tensors = {
+        "layer1.weight": np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float32),
+        "layer1.bias": np.array([0.5, -0.5], dtype=np.float32),
+    }
+    dataset_root = "cd" * 32
+
+    weights_path, manifest_path, env = seal_tensors(
+        tensors,
+        out_dir=tmp_path / "artifact",
+        keypair=kp,
+        model_arch="TestGNN",
+        dataset_merkle_root=dataset_root,
+        dataset_record_count=10,
+        calibrator_path=calibrator,
+    )
+
+    manifest, loaded = load_verified_tensors(
+        manifest_path,
+        kp.public_key,
+        calibrator_path=calibrator,
+        expected_key_id=kp.key_id,
+        expected_dataset_root=dataset_root,
+    )
+    assert manifest.model_arch == "TestGNN"
+    np.testing.assert_allclose(loaded["layer1.weight"], tensors["layer1.weight"])
+    np.testing.assert_allclose(loaded["layer1.bias"], tensors["layer1.bias"])
+
+    # Wrong expected dataset root
+    with pytest.raises(ValueError, match="does not match expected dataset root"):
+        load_verified_tensors(
+            manifest_path,
+            kp.public_key,
+            expected_dataset_root="ef" * 32,
+        )
+
+    # Calibrator modification fails
+    calibrator.write_text(json.dumps({"qhat": 99.9}), encoding="utf-8")
+    with pytest.raises(ValueError, match="Calibrator SHA-256 mismatch"):
+        load_verified_tensors(manifest_path, kp.public_key, calibrator_path=calibrator)
+
+    # Restoring calibrator, then tampering weights file fails SHA-256
+    calibrator.write_text(json.dumps({"qhat": 0.14}), encoding="utf-8")
+    raw_weights = bytearray(weights_path.read_bytes())
+    raw_weights[-4] ^= 0x01
+    weights_path.write_bytes(bytes(raw_weights))
+    with pytest.raises(ValueError, match="Safetensors weights SHA-256 mismatch"):
+        load_verified_tensors(manifest_path, kp.public_key, calibrator_path=calibrator)
+
+    # Re-sealing works cleanly when safetensors metadata matches
+    assert env.algorithm == "ML-DSA-65"
+
+
+def test_cli_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    keys_dir = tmp_path / "keys"
+    assert cli_main(["keygen", "--out-dir", str(keys_dir), "--prefix", "ci"]) == 0
+    capsys.readouterr()
+
+    records_path = tmp_path / "records.jsonl"
+    records = [
+        {"formula": "O3Fe2", "property_type": "band_gap", "value": 2100.0, "unit": "meV"},
+        {"formula": "SiO2", "property_type": "band_gap", "value": 8.9, "unit": "eV"},
+        {"formula": "Fe2O3", "property_type": "formation_energy", "value": -1.7, "unit": "eV/atom"},
+    ]
+    records_path.write_text(
+        "\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8"
+    )
+
+    bundle_path = tmp_path / "dataset_bundle.sig.json"
+    assert (
+        cli_main(
+            [
+                "sign-dataset",
+                "--records",
+                str(records_path),
+                "--secret-key",
+                str(keys_dir / "ci.sk.json"),
+                "--out",
+                str(bundle_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    assert (
+        cli_main(
+            [
+                "verify-subset",
+                "--bundle",
+                str(bundle_path),
+                "--public-key",
+                str(keys_dir / "ci.pk.json"),
+                "--formula",
+                "Fe2O3",
+                "--backend",
+                "mldsa",
+            ]
+        )
+        == 0
+    )
+    subset_out = json.loads(capsys.readouterr().out)
+    assert subset_out["verified"] is True
+    assert subset_out["matched_count"] == 2
+    assert subset_out["verified_indices"] == [0, 2]
+
+    raw_weights = tmp_path / "input.safetensors"
+    save_safetensors_numpy(
+        {"head.w": np.array([1.0, 2.0, 3.0], dtype=np.float32)}, str(raw_weights)
+    )
+    sealed_dir = tmp_path / "sealed"
+    assert (
+        cli_main(
+            [
+                "seal-model",
+                "--weights",
+                str(raw_weights),
+                "--secret-key",
+                str(keys_dir / "ci.sk.json"),
+                "--arch",
+                "CLI-GNN",
+                "--dataset-bundle",
+                str(bundle_path),
+                "--out-dir",
+                str(sealed_dir),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    assert (
+        cli_main(
+            [
+                "verify-model",
+                "--manifest",
+                str(sealed_dir / "matseal_mbom.sig.json"),
+                "--public-key",
+                str(keys_dir / "ci.pk.json"),
+                "--expected-dataset-root",
+                subset_out["merkle_root"],
+            ]
+        )
+        == 0
+    )
+    model_out = json.loads(capsys.readouterr().out)
+    assert model_out["verified"] is True
+    assert model_out["model_arch"] == "CLI-GNN"
+    assert model_out["tensor_names"] == ["head.w"]
+
+
+def test_jarvis_atoms_canonicalization() -> None:
+    s = _sample_structure()
+    jarvis_frac = {
+        "lattice_mat": s.lattice.matrix.tolist(),
+        "elements": [site.specie.symbol for site in s.sites],
+        "coords": [site.frac_coords.tolist() for site in s.sites],
+        "cartesian": False,
+    }
+    jarvis_cart = {
+        "lattice_mat": s.lattice.matrix.tolist(),
+        "elements": [site.specie.symbol for site in s.sites],
+        "coords": [site.coords.tolist() for site in s.sites],
+        "cartesian": True,
+    }
+    assert canonicalize_structure(jarvis_frac) == canonicalize_structure(s)
+    assert canonicalize_structure(jarvis_cart) == canonicalize_structure(s)
+
+
+def test_matpoison_bench_and_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    records = generate_synthetic_records(40, seed=7)
+    inv, attacks, cal_ok = run_poison_bench(records, seed=7, trials=15)
+    assert cal_ok is True
+    assert len(inv) == 1
+    assert inv[0].raw_rate == 0.0
+    assert inv[0].matseal_rate == 1.0
+    assert len(attacks) == 4
+    for atk in attacks:
+        assert atk.matseal_rate == 1.0
+        assert atk.baseline_rate == 0.0
+
+    out_report = tmp_path / "bench_report.json"
+    assert (
+        cli_main(
+            [
+                "bench",
+                "--sizes",
+                "16",
+                "32",
+                "--trials",
+                "10",
+                "--algorithms",
+                "ML-DSA-65",
+                "--out",
+                str(out_report),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+    parsed = json.loads(out_report.read_text(encoding="utf-8"))
+    assert parsed["calibrator_binding_verified"] is True
+    assert len(parsed["scale_benchmarks"]) == 2
