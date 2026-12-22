@@ -1,0 +1,220 @@
+{
+  "dataset_source": "JARVIS-DFT-3D (jdft_3d-9-24-2025.json.zip) + Foundry-ML (foundry_ml_exp_bandgaps.json.zip)",
+  "record_count": 7069,
+  "algorithms_tested": [
+    "ML-DSA-44",
+    "ML-DSA-65",
+    "ML-DSA-87"
+  ],
+  "representation_invariance": [
+    {
+      "transform_name": "cif_vs_poscar_mev_vs_ev_formula_order",
+      "trials": 100,
+      "raw_hash_preserved": 0,
+      "matseal_digest_preserved": 100,
+      "raw_rate": 0.0,
+      "matseal_rate": 1.0
+    }
+  ],
+  "poison_attacks": [
+    {
+      "attack_id": "A1",
+      "attack_name": "selective_label_poisoning (+0.05 eV)",
+      "trials": 100,
+      "baseline_detected": 0,
+      "matseal_detected": 100,
+      "baseline_rate": 0.0,
+      "matseal_rate": 1.0,
+      "notes": "Single-record tamper audit against ML-DSA signed Merkle root."
+    },
+    {
+      "attack_id": "A2",
+      "attack_name": "unit_spoofing (eV/meV flip)",
+      "trials": 100,
+      "baseline_detected": 0,
+      "matseal_detected": 100,
+      "baseline_rate": 0.0,
+      "matseal_rate": 1.0,
+      "notes": "Unit canonicalization binds physical unit scaling into Merkle leaf digest."
+    },
+    {
+      "attack_id": "A3",
+      "attack_name": "merkle_sibling_and_preimage_tamper",
+      "trials": 100,
+      "baseline_detected": 0,
+      "matseal_detected": 100,
+      "baseline_rate": 0.0,
+      "matseal_rate": 1.0,
+      "notes": "RFC 6962 0x00/0x01 domain separation and inclusion proof verification."
+    },
+    {
+      "attack_id": "A4",
+      "attack_name": "checkpoint_weight_calibrator_root_swap",
+      "trials": 20,
+      "baseline_detected": 0,
+      "matseal_detected": 20,
+      "baseline_rate": 0.0,
+      "matseal_rate": 1.0,
+      "notes": "Verified ML-DSA MBOM over safetensors, calibrator SHA-256, and Merkle root."
+    }
+  ],
+  "scale_benchmarks": [
+    {
+      "dataset_size": 100,
+      "algorithm": "ML-DSA-44",
+      "canonicalize_ms": 200.75,
+      "merkle_build_ms": 0.08,
+      "sign_ms": 2.808,
+      "verify_pqcrypto_ms": 0.071,
+      "verify_mldsa_ms": 5.342,
+      "single_proof_ms": 0.018,
+      "proof_steps": 7,
+      "proof_json_bytes": 913,
+      "envelope_json_bytes": 3581
+    },
+    {
+      "dataset_size": 100,
+      "algorithm": "ML-DSA-65",
+      "canonicalize_ms": 200.75,
+      "merkle_build_ms": 0.08,
+      "sign_ms": 3.966,
+      "verify_pqcrypto_ms": 0.094,
+      "verify_mldsa_ms": 7.598,
+      "single_proof_ms": 0.018,
+      "proof_steps": 7,
+      "proof_json_bytes": 913,
+      "envelope_json_bytes": 4765
+    },
+    {
+      "dataset_size": 100,
+      "algorithm": "ML-DSA-87",
+      "canonicalize_ms": 200.75,
+      "merkle_build_ms": 0.08,
+      "sign_ms": 5.53,
+      "verify_pqcrypto_ms": 0.151,
+      "verify_mldsa_ms": 11.679,
+      "single_proof_ms": 0.018,
+      "proof_steps": 7,
+      "proof_json_bytes": 913,
+      "envelope_json_bytes": 6525
+    },
+    {
+      "dataset_size": 500,
+      "algorithm": "ML-DSA-44",
+      "canonicalize_ms": 949.62,
+      "merkle_build_ms": 0.39,
+      "sign_ms": 2.817,
+      "verify_pqcrypto_ms": 0.066,
+      "verify_mldsa_ms": 5.074,
+      "single_proof_ms": 0.023,
+      "proof_steps": 9,
+      "proof_json_bytes": 1115,
+      "envelope_json_bytes": 3581
+    },
+    {
+      "dataset_size": 500,
+      "algorithm": "ML-DSA-65",
+      "canonicalize_ms": 949.62,
+      "merkle_build_ms": 0.39,
+      "sign_ms": 3.931,
+      "verify_pqcrypto_ms": 0.095,
+      "verify_mldsa_ms": 7.471,
+      "single_proof_ms": 0.023,
+      "proof_steps": 9,
+      "proof_json_bytes": 1115,
+      "envelope_json_bytes": 4765
+    },
+    {
+      "dataset_size": 500,
+      "algorithm": "ML-DSA-87",
+      "canonicalize_ms": 949.62,
+      "merkle_build_ms": 0.39,
+      "sign_ms": 5.45,
+      "verify_pqcrypto_ms": 0.143,
+      "verify_mldsa_ms": 11.37,
+      "single_proof_ms": 0.023,
+      "proof_steps": 9,
+      "proof_json_bytes": 1115,
+      "envelope_json_bytes": 6525
+    },
+    {
+      "dataset_size": 2000,
+      "algorithm": "ML-DSA-44",
+      "canonicalize_ms": 3719.94,
+      "merkle_build_ms": 1.59,
+      "sign_ms": 2.798,
+      "verify_pqcrypto_ms": 0.065,
+      "verify_mldsa_ms": 5.273,
+      "single_proof_ms": 0.027,
+      "proof_steps": 11,
+      "proof_json_bytes": 1321,
+      "envelope_json_bytes": 3582
+    },
+    {
+      "dataset_size": 2000,
+      "algorithm": "ML-DSA-65",
+      "canonicalize_ms": 3719.94,
+      "merkle_build_ms": 1.59,
+      "sign_ms": 3.877,
+      "verify_pqcrypto_ms": 0.095,
+      "verify_mldsa_ms": 7.62,
+      "single_proof_ms": 0.027,
+      "proof_steps": 11,
+      "proof_json_bytes": 1321,
+      "envelope_json_bytes": 4766
+    },
+    {
+      "dataset_size": 2000,
+      "algorithm": "ML-DSA-87",
+      "canonicalize_ms": 3719.94,
+      "merkle_build_ms": 1.59,
+      "sign_ms": 5.562,
+      "verify_pqcrypto_ms": 0.144,
+      "verify_mldsa_ms": 11.421,
+      "single_proof_ms": 0.027,
+      "proof_steps": 11,
+      "proof_json_bytes": 1321,
+      "envelope_json_bytes": 6526
+    },
+    {
+      "dataset_size": 5000,
+      "algorithm": "ML-DSA-44",
+      "canonicalize_ms": 9672.2,
+      "merkle_build_ms": 3.74,
+      "sign_ms": 2.828,
+      "verify_pqcrypto_ms": 0.065,
+      "verify_mldsa_ms": 5.396,
+      "single_proof_ms": 0.028,
+      "proof_steps": 13,
+      "proof_json_bytes": 1526,
+      "envelope_json_bytes": 3582
+    },
+    {
+      "dataset_size": 5000,
+      "algorithm": "ML-DSA-65",
+      "canonicalize_ms": 9672.2,
+      "merkle_build_ms": 3.74,
+      "sign_ms": 3.924,
+      "verify_pqcrypto_ms": 0.096,
+      "verify_mldsa_ms": 7.627,
+      "single_proof_ms": 0.028,
+      "proof_steps": 13,
+      "proof_json_bytes": 1526,
+      "envelope_json_bytes": 4766
+    },
+    {
+      "dataset_size": 5000,
+      "algorithm": "ML-DSA-87",
+      "canonicalize_ms": 9672.2,
+      "merkle_build_ms": 3.74,
+      "sign_ms": 5.511,
+      "verify_pqcrypto_ms": 0.146,
+      "verify_mldsa_ms": 11.623,
+      "single_proof_ms": 0.028,
+      "proof_steps": 13,
+      "proof_json_bytes": 1526,
+      "envelope_json_bytes": 6526
+    }
+  ],
+  "calibrator_binding_verified": true
+}
