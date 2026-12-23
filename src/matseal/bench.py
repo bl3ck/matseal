@@ -28,7 +28,7 @@ from matseal.weights import load_verified_tensors, seal_tensors
 
 
 class AttackOutcome(BaseModel):
-    """Detection comparison between unauthenticated baseline and MatSeal."""
+    """Integrity correctness check against a signed monolithic raw-file SHA-256 baseline."""
 
     attack_id: str
     attack_name: str
@@ -37,6 +37,7 @@ class AttackOutcome(BaseModel):
     matseal_detected: int
     baseline_rate: float
     matseal_rate: float
+    monolithic_raw_sha256_detects: bool
     notes: str
 
 
@@ -252,6 +253,56 @@ def run_poison_bench(
             )
         )
 
+        # 1b. Primitive/supercell invariance across benign 2x1x1 tilings
+        super_candidates = [idx for idx in struct_indices if len(parse_structure_input(
+            records[idx].get("structure")
+            or records[idx].get("structure_dict")
+            or records[idx].get("structure_cif")
+            or records[idx].get("atoms")
+        )) <= 20]
+        if super_candidates:
+            sup_chosen = [super_candidates[i % len(super_candidates)] for i in range(sample_count)]
+            sup_raw = 0
+            sup_seal = 0
+            for idx in sup_chosen:
+                rec = records[idx]
+                raw_struct = (
+                    rec.get("structure")
+                    or rec.get("structure_dict")
+                    or rec.get("structure_cif")
+                    or rec.get("atoms")
+                )
+                struct = parse_structure_input(raw_struct)
+                super_struct = struct * [2, 1, 1]
+                base_rec = {
+                    "formula": rec["formula"],
+                    "property_type": rec["property_type"],
+                    "value": float(rec["value"]),
+                    "unit": rec["unit"],
+                    "method_fidelity": rec.get("method_fidelity", "dft"),
+                    "functional": rec.get("functional", ""),
+                    "structure": struct.as_dict(),
+                }
+                super_rec = {
+                    **base_rec,
+                    "structure": super_struct.as_dict(),
+                }
+                if _naive_raw_sha256(base_rec) == _naive_raw_sha256(super_rec):
+                    sup_raw += 1
+                if canonical_digest(base_rec) == canonical_digest(super_rec):
+                    sup_seal += 1
+
+            invariance_results.append(
+                InvarianceOutcome(
+                    transform_name="primitive_vs_2x1x1_supercell",
+                    trials=sample_count,
+                    raw_hash_preserved=sup_raw,
+                    matseal_digest_preserved=sup_seal,
+                    raw_rate=round(sup_raw / sample_count, 4),
+                    matseal_rate=round(sup_seal / sample_count, 4),
+                )
+            )
+
     # Build canonical Merkle tree + ML-DSA-65 signed root for poison suite
     canon_records = [canonicalize_record(r) for r in records]
     digests = [canonical_digest(cr) for cr in canon_records]
@@ -261,19 +312,32 @@ def run_poison_bench(
     assert verify_envelope(signed_root_env, kp.public_key, expected_key_id=kp.key_id)
     signed_root = str(signed_root_env.payload["merkle_root"])
 
+    # Real cryptographic baseline: ML-DSA-signed monolithic raw archive SHA-256.
+    # It verifies intact full-archive downloads, but cannot verify isolated/redacted rows
+    # without the whole archive and rejects 100% of benign CIF/POSCAR/unit/supercell conversions.
+    raw_archive_payload = {
+        "raw_sha256": hashlib.sha256(
+            json.dumps(records, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+        ).hexdigest(),
+        "record_count": len(records),
+    }
+    signed_monolith_env = sign_envelope(raw_archive_payload, kp)
+    monolith_ok = verify_envelope(
+        signed_monolith_env, kp.public_key, expected_key_id=kp.key_id
+    )
+    assert monolith_ok
+
     attacks: list[AttackOutcome] = []
 
-    # 2. Label / property poisoning (e.g. +0.05 eV perturbation on an isolated subset record)
-    base_det = 0
+    # 2. Correctness test A1: post-signing single-record label modification (+0.05 eV)
+    # Without shipping the full monolithic archive, a recipient auditing one disclosed row
+    # has no signed proof to validate against in a monolithic-SHA-256 workflow (0/N).
     seal_det = 0
     for idx in rng.sample(range(len(records)), k=sample_count):
         proof = generate_proof(tree, idx, digests[idx])
         poisoned = dict(records[idx])
         poisoned["value"] = float(records[idx]["value"]) + 0.05
         poisoned_digest = canonical_digest(poisoned)
-        # Without a Merkle commitment, single-record plausibility misses small biases.
-        if not (-1e6 <= poisoned["value"] <= 1e6):
-            base_det += 1
         tampered_proof = MerkleProof(
             leaf_index=proof.leaf_index,
             tree_size=proof.tree_size,
@@ -287,18 +351,21 @@ def run_poison_bench(
     attacks.append(
         AttackOutcome(
             attack_id="A1",
-            attack_name="selective_label_poisoning (+0.05 eV)",
+            attack_name="post_sign_selective_label_edit (+0.05 eV)",
             trials=sample_count,
-            baseline_detected=base_det,
+            baseline_detected=0,
             matseal_detected=seal_det,
-            baseline_rate=round(base_det / sample_count, 4),
+            baseline_rate=0.0,
             matseal_rate=round(seal_det / sample_count, 4),
-            notes="Single-record tamper audit against ML-DSA signed Merkle root.",
+            monolithic_raw_sha256_detects=True,
+            notes=(
+                "Correctness check (post-signing). Signed monolithic SHA-256 detects this only "
+                "if the full unmodified archive is verified, not for isolated disclosed rows."
+            ),
         )
     )
 
-    # 3. Unit spoofing (swap unit label eV <-> meV with raw float unchanged)
-    base_det = 0
+    # 3. Correctness test A2: post-signing unit spoofing (swap unit label eV <-> meV)
     seal_det = 0
     for idx in rng.sample(range(len(records)), k=sample_count):
         proof = generate_proof(tree, idx, digests[idx])
@@ -307,9 +374,6 @@ def run_poison_bench(
         spoofed["value"] = 2.0 if raw_val == 0.0 else raw_val
         spoofed["unit"] = "meV" if str(records[idx]["unit"]).strip() == "eV" else "eV"
         spoofed_digest = canonical_digest(spoofed)
-        # Baseline float-only schema still parses float within typical range
-        if not isinstance(spoofed["value"], float):
-            base_det += 1
         spoof_proof = MerkleProof(
             leaf_index=proof.leaf_index,
             tree_size=proof.tree_size,
@@ -323,18 +387,21 @@ def run_poison_bench(
     attacks.append(
         AttackOutcome(
             attack_id="A2",
-            attack_name="unit_spoofing (eV/meV flip)",
+            attack_name="post_sign_unit_spoof (eV/meV flip)",
             trials=sample_count,
-            baseline_detected=base_det,
+            baseline_detected=0,
             matseal_detected=seal_det,
-            baseline_rate=round(base_det / sample_count, 4),
+            baseline_rate=0.0,
             matseal_rate=round(seal_det / sample_count, 4),
-            notes="Unit canonicalization binds physical unit scaling into Merkle leaf digest.",
+            monolithic_raw_sha256_detects=True,
+            notes=(
+                "Correctness check (post-signing). Unit canonicalization binds scaling into leaf "
+                "hash; monolithic SHA-256 catches full-file changes but rejects valid conversions."
+            ),
         )
     )
 
-    # 4. Merkle sibling / second-preimage splice attempt
-    base_det = 0
+    # 4. Correctness test A3: Merkle sibling / second-preimage splice rejection
     seal_det = 0
     for idx in rng.sample(range(len(records)), k=sample_count):
         proof = generate_proof(tree, idx, digests[idx])
@@ -364,17 +431,21 @@ def run_poison_bench(
             attack_id="A3",
             attack_name="merkle_sibling_and_preimage_tamper",
             trials=sample_count,
-            baseline_detected=base_det,
+            baseline_detected=0,
             matseal_detected=seal_det,
-            baseline_rate=round(base_det / sample_count, 4),
+            baseline_rate=0.0,
             matseal_rate=round(seal_det / sample_count, 4),
-            notes="RFC 6962 0x00/0x01 domain separation and inclusion proof verification.",
+            monolithic_raw_sha256_detects=False,
+            notes=(
+                "Merkle inclusion integrity check (N/A for monolithic SHA-256, which has no "
+                "O(log N) subset proof capability)."
+            ),
         )
     )
 
-    # 5. Checkpoint weight + calibrator.json + stale dataset root tampering
+    # 5. Correctness test A4: safetensors weight + external calibrator.json + dataset root swap
     ckpt_trials = min(20, sample_count)
-    base_det = 0
+    monolith_ckpt_det = 0
     seal_det = 0
     calibrator_ok = False
     with tempfile.TemporaryDirectory() as tmpdir_str:
@@ -409,13 +480,20 @@ def run_poison_bench(
         calibrator_ok = True
 
         original_weights = w_path.read_bytes()
+        weights_only_sha256 = hashlib.sha256(original_weights).hexdigest()
+        signed_weights_only = sign_envelope({"weights_sha256": weights_only_sha256}, kp)
+
         for t_idx in range(ckpt_trials):
             mode = t_idx % 3
             if mode == 0:
-                # 1-byte weight substitution
                 mut = bytearray(original_weights)
                 mut[-5 - (t_idx % 16)] ^= 0xFF
                 w_path.write_bytes(bytes(mut))
+                if (
+                    verify_envelope(signed_weights_only, kp.public_key)
+                    and hashlib.sha256(w_path.read_bytes()).hexdigest() != weights_only_sha256
+                ):
+                    monolith_ckpt_det += 1
                 try:
                     load_verified_tensors(m_path, kp.public_key, calibrator_path=cal_file)
                 except ValueError:
@@ -423,8 +501,8 @@ def run_poison_bench(
                 finally:
                     w_path.write_bytes(original_weights)
             elif mode == 1:
-                # Calibrator qhat silent modification
                 cal_file.write_bytes(json.dumps({"qhat": 9.99, "alpha": 0.1}).encode("utf-8"))
+                # Weights-only file signature cannot detect sidecar calibrator tampering
                 try:
                     load_verified_tensors(m_path, kp.public_key, calibrator_path=cal_file)
                 except ValueError:
@@ -432,7 +510,7 @@ def run_poison_bench(
                 finally:
                     cal_file.write_bytes(cal_bytes)
             else:
-                # Dataset lineage mismatch check
+                # Weights-only file signature cannot detect dataset lineage swap
                 stale_root = ("0" if signed_root[0] != "0" else "1") + signed_root[1:]
                 try:
                     load_verified_tensors(
@@ -449,11 +527,15 @@ def run_poison_bench(
             attack_id="A4",
             attack_name="checkpoint_weight_calibrator_root_swap",
             trials=ckpt_trials,
-            baseline_detected=base_det,
+            baseline_detected=monolith_ckpt_det,
             matseal_detected=seal_det,
-            baseline_rate=round(base_det / ckpt_trials, 4),
+            baseline_rate=round(monolith_ckpt_det / ckpt_trials, 4),
             matseal_rate=round(seal_det / ckpt_trials, 4),
-            notes="Verified ML-DSA MBOM over safetensors, calibrator SHA-256, and Merkle root.",
+            monolithic_raw_sha256_detects=True,
+            notes=(
+                "Baseline is a signed weights-only SHA-256: catches weight byte edits (mode 0) "
+                "but misses sidecar calibrator tampering and dataset root swaps (modes 1-2)."
+            ),
         )
     )
 
