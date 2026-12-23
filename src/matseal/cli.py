@@ -142,6 +142,40 @@ def _cmd_sign_dataset(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export_subset(args: argparse.Namespace) -> int:
+    bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
+    envelope = bundle["envelope"]
+    entries = bundle["records"]
+    matched = [
+        entry for entry in entries if entry["record"].get("reduced_formula") == args.formula
+    ]
+    if not matched:
+        raise ValueError(f"No records matched reduced formula '{args.formula}' in {args.bundle}")
+
+    subset_bundle = {
+        "envelope": envelope,
+        "records": matched,
+        "subset_formula": args.formula,
+        "disclosed_count": len(matched),
+        "total_tree_size": int(envelope["payload"]["tree_size"]),
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(subset_bundle, indent=2) + "\n", encoding="utf-8")
+    print(
+        json.dumps(
+            {
+                "subset_path": str(args.out),
+                "formula": args.formula,
+                "disclosed_count": len(matched),
+                "total_tree_size": int(envelope["payload"]["tree_size"]),
+                "merkle_root": envelope["payload"]["merkle_root"],
+            },
+            indent=2,
+        )
+    )
+    return 0
+
+
 def _cmd_verify_subset(args: argparse.Namespace) -> int:
     bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
     _, key_id, public_key = load_public_key(args.public_key)
@@ -311,6 +345,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_sign.add_argument("--dataset-name", default="materials-dataset")
     p_sign.add_argument("--include-source-id", action="store_true")
     p_sign.set_defaults(func=_cmd_sign_dataset)
+
+    p_export = sub.add_parser(
+        "export-subset",
+        help="Export a redacted subset bundle containing only records for one formula and proofs.",
+    )
+    p_export.add_argument("--bundle", type=Path, required=True)
+    p_export.add_argument("--formula", required=True)
+    p_export.add_argument("--out", type=Path, required=True)
+    p_export.set_defaults(func=_cmd_export_subset)
 
     p_subset = sub.add_parser(
         "verify-subset", help="Verify ML-DSA signature and Merkle proofs for a subset."
