@@ -35,6 +35,8 @@
 \date{December 2026}
 
 \begin{document}
+\setcounter{dbltopnumber}{3}
+\renewcommand{\dbltopfraction}{0.9}
 \sloppy
 
 \maketitle
@@ -181,13 +183,11 @@ $N=93{,}902$ & $154.34\,\text{ms}$ & $2.499\,\text{ms}$ ($17$ steps) & \texttt{M
 \end{table*}
 
 \subsection{Crystal GNN Sealing and Conformal Fragility}
-We converted and sealed all three trained \texttt{MatGraphVerify} \texttt{CrystalPlausibilityGNN} checkpoints~\cite{xie2018cgcnn,vovk2005conformal,romano2019conformalized} (\texttt{checkpoint}, \texttt{seed7}, \texttt{seed13}, $42$ tensors each) from PyTorch \texttt{.pt} ($1{,}142{,}661\,\text{B}$) into \texttt{safetensors} ($1{,}131{,}624\,\text{B}$, $10{,}124\,\text{B}$ MBOM), verifying $0.0$ maximum absolute tensor error and $1.36$ to $3.00\,\text{ms}$ full verification via \texttt{pqcrypto} ($10.64$ to $13.42\,\text{ms}$ via pure-Python \texttt{mldsa}). Evaluating the primary checkpoint across $1{,}000$ JARVIS-DFT-3D crystals ($500$ calibration, $500$ test, $\alpha=0.05$; Table~\ref{tab:gnn_poison}) shows that converting $10\%$ ($50/500$) of non-zero calibration targets ($E_g > 0.05\,\text{eV}$) from \texttt{eV} to \texttt{meV} inflates $\hat{q}$ from $1.6236$ to $2{,}255.48$ (mean interval width $1{,}974.75\,\text{eV}$), tampering \texttt{calibrator.json} ($0.25\times$) drops coverage from $95.0\%$ to $66.8\%$, and $-35\%$ head-weight corruption doubles test MAE to $0.6446\,\text{eV}$ and collapses coverage to $42.4\%$. All three failures are blocked pre-inference by \textbf{MatSeal}.
-
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Downstream \texttt{CrystalPlausibilityGNN} MAE and split-conformal coverage across $500$ calibration / $500$ test JARVIS crystals ($\alpha=0.05$).}
 \label{tab:gnn_poison}
-\resizebox{\columnwidth}{!}{%
+\small
 \begin{tabular}{lcccc}
 \toprule
 Regime & MAE (eV) & Coverage & Width (eV) & \textbf{MatSeal} \\
@@ -197,11 +197,14 @@ $10\%$ non-zero \texttt{eV}$\rightarrow$\texttt{meV} spoof & $0.3353$ & $100.0\%
 Silent \texttt{calibrator.json} tamper & $0.3353$ & $\mathbf{66.8\%}$ & $0.3554$ & Blocked ($100\%$) \\
 Head weight corruption ($-35\%$) & $\mathbf{0.6446}$ & $\mathbf{42.4\%}$ & $1.4284$ & Blocked ($100\%$) \\
 \bottomrule
-\end{tabular}%
-}
-\end{table}
+\end{tabular}
+\end{table*}
 
-\subsection{Scope, Crystallographic Caveats, and Limitations}
+We converted and sealed all three trained \texttt{MatGraphVerify} \texttt{CrystalPlausibilityGNN} checkpoints~\cite{xie2018cgcnn,vovk2005conformal,romano2019conformalized} (\texttt{checkpoint}, \texttt{seed7}, \texttt{seed13}, $42$ tensors each) from PyTorch \texttt{.pt} ($1{,}142{,}661\,\text{B}$) into \texttt{safetensors} ($1{,}131{,}624\,\text{B}$, $10{,}124\,\text{B}$ MBOM), verifying $0.0$ maximum absolute tensor error and $1.36$ to $3.00\,\text{ms}$ full verification via \texttt{pqcrypto} ($10.64$ to $13.42\,\text{ms}$ via pure-Python \texttt{mldsa}). Evaluating the primary checkpoint across $1{,}000$ JARVIS-DFT-3D crystals ($500$ calibration, $500$ test, $\alpha=0.05$; Table~\ref{tab:gnn_poison}) shows that converting $10\%$ ($50/500$) of non-zero calibration targets ($E_g > 0.05\,\text{eV}$) from \texttt{eV} to \texttt{meV} inflates $\hat{q}$ from $1.6236$ to $2{,}255.48$ (mean interval width $1{,}974.75\,\text{eV}$), tampering \texttt{calibrator.json} ($0.25\times$) drops coverage from $95.0\%$ to $66.8\%$, and $-35\%$ head-weight corruption doubles test MAE to $0.6446\,\text{eV}$ and collapses coverage to $42.4\%$. All three failures are blocked pre-inference by \textbf{MatSeal}.
+
+\onecolumn
+
+\section{Scope, Crystallographic Caveats, and Limitations}
 \label{sec:limits}
 Several technical boundaries should be noted explicitly:
 \begin{enumerate}
@@ -210,8 +213,6 @@ Several technical boundaries should be noted explicitly:
   \item \textbf{Inclusion vs.\ completeness:} \texttt{export-subset} proves that disclosed rows are authentic members of a signed tree without leaking unrelated records, but standard unordered RFC 6962 proofs alone do not prove that no matching rows were omitted.
   \item \textbf{Unit scope:} Canonical SI targets via \texttt{pint} cover band gap ($\text{eV}$), formation energy ($\text{eV/atom}$), bulk modulus ($\text{GPa}$), and density ($\text{g/cm}^3$); custom schemas pass through stripped unit labels.
 \end{enumerate}
-
-\onecolumn
 
 \section{Conclusion}
 \textbf{MatSeal} provides an open-source, post-quantum provenance layer for materials informatics datasets, calibrated crystal GNN weights, and conformal uncertainty metadata. By unifying tight primitive-cell and Niggli canonicalization, $SE(3)$-invariant chiral handedness checks, RFC 6962 redacted subset export, NIST FIPS 204 ML-DSA envelopes, and zero-pickle \texttt{safetensors} MBOMs, \textbf{MatSeal} enforces verifiable post-signing provenance across format conversions and model deployment with millisecond verification latency.
