@@ -1,31 +1,31 @@
 {
   "dataset": "JARVIS-DFT-3D full archive (jdft_3d-9-24-2025.json.zip)",
   "record_count": 93902,
-  "canonicalize_ms": 209019.39,
-  "merkle_build_ms": 72.8,
-  "single_proof_ms": 0.993,
+  "canonicalize_ms": 490067.52,
+  "merkle_build_ms": 154.34,
+  "single_proof_ms": 2.499,
   "proof_steps": 17,
   "proof_json_bytes": 1930,
   "pqc": [
     {
       "algorithm": "ML-DSA-44",
-      "sign_ms": 3.086,
-      "verify_pqcrypto_ms": 0.108,
-      "verify_mldsa_ms": 6.313,
+      "sign_ms": 10.522,
+      "verify_pqcrypto_ms": 1.053,
+      "verify_mldsa_ms": 12.624,
       "envelope_json_bytes": 3583
     },
     {
       "algorithm": "ML-DSA-65",
-      "sign_ms": 4.288,
-      "verify_pqcrypto_ms": 0.113,
-      "verify_mldsa_ms": 7.728,
+      "sign_ms": 4.82,
+      "verify_pqcrypto_ms": 0.206,
+      "verify_mldsa_ms": 8.772,
       "envelope_json_bytes": 4767
     },
     {
       "algorithm": "ML-DSA-87",
-      "sign_ms": 5.74,
-      "verify_pqcrypto_ms": 0.197,
-      "verify_mldsa_ms": 11.547,
+      "sign_ms": 6.391,
+      "verify_pqcrypto_ms": 0.222,
+      "verify_mldsa_ms": 13.462,
       "envelope_json_bytes": 6527
     }
   ]

@@ -1,0 +1,137 @@
+{
+  "dataset": "jdft_3d-9-24-2025.json.zip",
+  "invariance_and_chiral_ablations": {
+    "v1_niggli_frac": {
+      "cif_poscar_trials": 1000,
+      "cif_poscar_preserved": 834,
+      "cif_poscar_rate": 0.834,
+      "supercell_trials": 812,
+      "supercell_preserved": 0,
+      "supercell_rate": 0.0,
+      "elapsed_s": 1.32,
+      "constructed_checks": {
+        "p21_mirror_separated": true,
+        "p212121_mirror_separated": true,
+        "quartz_p3121_p3221_separated": true,
+        "chiral_gt64_supercell_mirror_separated": true,
+        "conventional_vs_primitive_fcc_equal": false,
+        "quartz_2x2x2_supercell_equal": false,
+        "achiral_mirror_equal": true
+      }
+    },
+    "v2_dist_001A": {
+      "cif_poscar_trials": 1000,
+      "cif_poscar_preserved": 999,
+      "cif_poscar_rate": 0.999,
+      "supercell_trials": 812,
+      "supercell_preserved": 0,
+      "supercell_rate": 0.0,
+      "elapsed_s": 1.7,
+      "constructed_checks": {
+        "p21_mirror_separated": false,
+        "p212121_mirror_separated": false,
+        "quartz_p3121_p3221_separated": false,
+        "chiral_gt64_supercell_mirror_separated": false,
+        "conventional_vs_primitive_fcc_equal": false,
+        "quartz_2x2x2_supercell_equal": false,
+        "achiral_mirror_equal": true
+      }
+    },
+    "v3_dist_0001A_spglib32": {
+      "cif_poscar_trials": 1000,
+      "cif_poscar_preserved": 991,
+      "cif_poscar_rate": 0.991,
+      "supercell_trials": 812,
+      "supercell_preserved": 0,
+      "supercell_rate": 0.0,
+      "elapsed_s": 7.39,
+      "constructed_checks": {
+        "p21_mirror_separated": false,
+        "p212121_mirror_separated": false,
+        "quartz_p3121_p3221_separated": true,
+        "chiral_gt64_supercell_mirror_separated": false,
+        "conventional_vs_primitive_fcc_equal": false,
+        "quartz_2x2x2_supercell_equal": false,
+        "achiral_mirror_equal": true
+      }
+    },
+    "v4_prim_se3_0001A": {
+      "cif_poscar_trials": 1000,
+      "cif_poscar_preserved": 998,
+      "cif_poscar_rate": 0.998,
+      "supercell_trials": 812,
+      "supercell_preserved": 812,
+      "supercell_rate": 1.0,
+      "elapsed_s": 18.72,
+      "constructed_checks": {
+        "p21_mirror_separated": true,
+        "p212121_mirror_separated": true,
+        "quartz_p3121_p3221_separated": true,
+        "chiral_gt64_supercell_mirror_separated": true,
+        "conventional_vs_primitive_fcc_equal": true,
+        "quartz_2x2x2_supercell_equal": true,
+        "achiral_mirror_equal": true
+      }
+    },
+    "v4_prim_se3_001A": {
+      "cif_poscar_trials": 1000,
+      "cif_poscar_preserved": 1000,
+      "cif_poscar_rate": 1.0,
+      "supercell_trials": 812,
+      "supercell_preserved": 812,
+      "supercell_rate": 1.0,
+      "elapsed_s": 19.61,
+      "constructed_checks": {
+        "p21_mirror_separated": true,
+        "p212121_mirror_separated": true,
+        "quartz_p3121_p3221_separated": true,
+        "chiral_gt64_supercell_mirror_separated": true,
+        "conventional_vs_primitive_fcc_equal": true,
+        "quartz_2x2x2_supercell_equal": true,
+        "achiral_mirror_equal": true
+      }
+    }
+  },
+  "full_corpus_collision_audit": {
+    "v2_dist_001A": {
+      "total_crystals": 93902,
+      "errors": 0,
+      "unique_digests": 90974,
+      "colliding_buckets_total": 2523,
+      "cross_spacegroup_collisions": 135,
+      "same_spacegroup_collisions": 2388,
+      "cpu_time_s": 70.18,
+      "cpu_ms_per_crystal": 0.7474
+    },
+    "v3_dist_0001A_spglib32": {
+      "total_crystals": 93902,
+      "errors": 0,
+      "unique_digests": 92406,
+      "colliding_buckets_total": 1370,
+      "cross_spacegroup_collisions": 0,
+      "same_spacegroup_collisions": 1370,
+      "cpu_time_s": 275.12,
+      "cpu_ms_per_crystal": 2.9299
+    },
+    "v4_prim_se3_0001A": {
+      "total_crystals": 93902,
+      "errors": 0,
+      "unique_digests": 92378,
+      "colliding_buckets_total": 1393,
+      "cross_spacegroup_collisions": 0,
+      "same_spacegroup_collisions": 1393,
+      "cpu_time_s": 591.33,
+      "cpu_ms_per_crystal": 6.2973
+    },
+    "v4_prim_se3_001A": {
+      "total_crystals": 93902,
+      "errors": 0,
+      "unique_digests": 91076,
+      "colliding_buckets_total": 2440,
+      "cross_spacegroup_collisions": 0,
+      "same_spacegroup_collisions": 2440,
+      "cpu_time_s": 589.75,
+      "cpu_ms_per_crystal": 6.2805
+    }
+  }
+}

@@ -4,34 +4,34 @@
       "name": "checkpoint",
       "pt_bytes": 1142661,
       "safetensors_bytes": 1131624,
-      "mbom_sig_bytes": 10225,
+      "mbom_sig_bytes": 10124,
       "tensor_count": 42,
       "max_abs_diff": 0.0,
-      "seal_ms": 11.0,
-      "verify_pqcrypto_ms": 1.42,
-      "verify_mldsa_ms": 8.82
+      "seal_ms": 9.37,
+      "verify_pqcrypto_ms": 3.0,
+      "verify_mldsa_ms": 13.42
     },
     {
       "name": "checkpoint_seed7",
       "pt_bytes": 1142661,
       "safetensors_bytes": 1131624,
-      "mbom_sig_bytes": 10231,
+      "mbom_sig_bytes": 10124,
       "tensor_count": 42,
       "max_abs_diff": 0.0,
-      "seal_ms": 6.4,
-      "verify_pqcrypto_ms": 1.07,
-      "verify_mldsa_ms": 8.68
+      "seal_ms": 8.84,
+      "verify_pqcrypto_ms": 1.63,
+      "verify_mldsa_ms": 10.81
     },
     {
       "name": "checkpoint_seed13",
       "pt_bytes": 1142661,
       "safetensors_bytes": 1131624,
-      "mbom_sig_bytes": 10232,
+      "mbom_sig_bytes": 10124,
       "tensor_count": 42,
       "max_abs_diff": 0.0,
-      "seal_ms": 5.74,
-      "verify_pqcrypto_ms": 1.02,
-      "verify_mldsa_ms": 8.82
+      "seal_ms": 6.87,
+      "verify_pqcrypto_ms": 1.36,
+      "verify_mldsa_ms": 10.64
     }
   ],
   "gnn_poison_eval": {
@@ -39,27 +39,27 @@
     "n_test": 500,
     "clean_verified": {
       "mae_eV": 0.3353,
-      "coverage": 0.952,
-      "mean_width_eV": 1.5002,
-      "q_hat": 1.6487
+      "coverage": 0.95,
+      "mean_width_eV": 1.4215,
+      "q_hat": 1.6236
     },
     "unit_spoof_10pct_calibration": {
       "mae_eV": 0.3353,
       "coverage": 1.0,
-      "mean_width_eV": 14721.7062,
-      "q_hat": 16179.3748
+      "mean_width_eV": 1974.7535,
+      "q_hat": 2255.476
     },
     "calibrator_qhat_tamper": {
       "mae_eV": 0.3353,
-      "coverage": 0.674,
-      "mean_width_eV": 0.3751,
-      "q_hat": 0.4122
+      "coverage": 0.668,
+      "mean_width_eV": 0.3554,
+      "q_hat": 0.4059
     },
     "weight_scale_corruption_35pct": {
-      "mae_eV": 0.454,
-      "coverage": 0.82,
-      "mean_width_eV": 1.0041,
-      "q_hat": 1.6487
+      "mae_eV": 0.6446,
+      "coverage": 0.424,
+      "mean_width_eV": 1.4284,
+      "q_hat": 1.6236
     }
   }
 }
