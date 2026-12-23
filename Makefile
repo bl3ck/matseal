@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup install check test lint fmt format build bench paper arxiv clean
+.PHONY: help setup install check test lint fmt format build bench reproduce paper arxiv clean
 
 VENV ?= .venv
 PYTHON ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3)
@@ -16,6 +16,7 @@ help:
 	@echo "  make fmt           Format src and tests with ruff"
 	@echo "  make build         Build wheel distribution into dist/"
 	@echo "  make bench         Run MatPoisonBench offline benchmark suite"
+	@echo "  make reproduce     Reproduce paper tables and reports (scripts/reproduce_paper.py)"
 	@echo "  make paper         Compile paper/main.pdf via pdflatex + bibtex"
 	@echo "  make arxiv         Build and verify artifacts/matseal_arxiv_submission.tar.gz"
 	@echo "  make clean         Remove build and cache artifacts"
@@ -45,6 +46,9 @@ build:
 
 bench:
 	$(PYTHON) -m matseal.cli bench --sizes 100 500 2000 --trials 50
+
+reproduce:
+	$(PYTHON) scripts/reproduce_paper.py
 
 paper:
 	cd paper && pdflatex -interaction=nonstopmode main.tex > /dev/null && bibtex main > /dev/null && pdflatex -interaction=nonstopmode main.tex > /dev/null && pdflatex -interaction=nonstopmode main.tex > /dev/null
