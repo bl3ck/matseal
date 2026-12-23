@@ -101,7 +101,11 @@ manifest, numpy_state_dict = load_verified_tensors(
 
 ## Paper
 
-The preprint source and compiled PDF are available in [`paper/main.tex`](https://github.com/bl3ck/matseal/blob/main/paper/main.tex) and [`paper/main.pdf`](https://github.com/bl3ck/matseal/blob/main/paper/main.pdf).
+The preprint LaTeX source is in [`paper/main.tex`](https://github.com/bl3ck/matseal/blob/main/paper/main.tex). Compile `paper/main.pdf` locally with:
+
+```bash
+make paper
+```
 
 ## License
 
