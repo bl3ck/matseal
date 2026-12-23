@@ -9,8 +9,8 @@ Post-quantum cryptographic provenance, canonical crystal Merkle proofs, and zero
 
 Materials machine learning pipelines frequently exchange crystal structures across differing file encodings (CIF, POSCAR, pymatgen dictionaries), heterogeneous property units (`meV` vs. `eV`), and serialized model checkpoints (`pickle` / `torch.load`). `MatSeal` provides four deterministic primitives to secure materials data and model supply chains:
 
-1. **Canonical Crystal & Property Hashing (`matseal.canonical`)**: Normalizes composition formulas, coordinates, lattice vectors, and physical units via `pymatgen-core` and `pint` before SHA-256 hashing so semantically identical records produce identical digests.
-2. **RFC 6962 Domain-Separated Merkle Trees (`matseal.merkle`)**: Builds binary Merkle trees with `0x00` leaf prefixes and `0x01` internal node prefixes to prevent second-preimage attacks and support selective subset verification by formula without disclosing full proprietary datasets.
+1. **Canonical Crystal & Property Hashing (`matseal.canonical`)**: Reduces crystals to tight primitive Niggli cells (`spglib`), hashes SE(3)-invariant distance spectra and local chiral handedness (`matseal-struct-v4`), and normalizes physical units via `pint` before SHA-256 hashing.
+2. **RFC 6962 Domain-Separated Merkle Trees (`matseal.merkle`)**: Builds binary Merkle trees with `0x00` leaf prefixes and `0x01` internal node prefixes to prevent second-preimage attacks and export redacted formula subsets (`export-subset`) verifiable in $O(\log N)$ hashes.
 3. **NIST FIPS 204 ML-DSA Signing (`matseal.pqc`)**: Signs canonical dataset manifests and model manifests with ML-DSA-44, ML-DSA-65, or ML-DSA-87 (`pqcrypto`), with cross-library verification support (`pqcrypto` or pure-Python `mldsa`).
 4. **Zero-Pickle Safetensors MBOM Sealing (`matseal.weights`)**: Serializes weights exclusively via `safetensors`, binds tensor shapes, dtypes, SHA-256 digests, optional conformal calibrator hashes, and dataset Merkle roots inside a signed Model Bill of Materials (MBOM).
 
@@ -52,16 +52,19 @@ matseal keygen --algorithm ML-DSA-65 --out-dir ./keys
 # 2. Canonicalize and sign a materials dataset
 matseal sign-dataset --records dataset.jsonl --secret-key ./keys/matseal.sk.json --out dataset_bundle.sig.json
 
-# 3. Verify a filtered chemical subset (for example Fe2O3) against the signed Merkle root
-matseal verify-subset --bundle dataset_bundle.sig.json --public-key ./keys/matseal.pk.json --formula Fe2O3
+# 3. Export a redacted subset bundle for one formula (excluding unrelated records)
+matseal export-subset --bundle dataset_bundle.sig.json --formula Fe2O3 --out fe2o3_subset.sig.json
 
-# 4. Seal model weights (.safetensors or .npz) and bind them to the signed dataset root
+# 4. Verify the redacted subset against the signed Merkle root
+matseal verify-subset --bundle fe2o3_subset.sig.json --public-key ./keys/matseal.pk.json
+
+# 5. Seal model weights (.safetensors or .npz) and bind them to the signed dataset root
 matseal seal-model --weights model.npz --secret-key ./keys/matseal.sk.json --arch MatGraphVerify-GNN --dataset-bundle dataset_bundle.sig.json --out-dir ./sealed
 
-# 5. Verify model signature, file hashes, tensor schema, and dataset binding
+# 6. Verify model signature, file hashes, tensor schema, and dataset binding
 matseal verify-model --manifest ./sealed/matseal_mbom.sig.json --public-key ./keys/matseal.pk.json
 
-# 6. Run MatPoisonBench adversarial tamper and PQC scaling evaluation
+# 7. Run MatPoisonBench correctness & PQC scaling evaluation (or full paper audit via make reproduce)
 make bench
 ```
 
