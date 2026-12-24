@@ -51,21 +51,36 @@ make check
 matseal keygen --algorithm ML-DSA-65 --out-dir ./keys
 
 # 2. Canonicalize and sign a materials dataset
-matseal sign-dataset --records dataset.jsonl --secret-key ./keys/matseal.sk.json --out dataset_bundle.sig.json
+matseal sign-dataset \
+  --records dataset.jsonl \
+  --secret-key ./keys/matseal.sk.json \
+  --out dataset_bundle.sig.json
 
 # 3. Export a redacted subset bundle for one formula (excluding unrelated records)
-matseal export-subset --bundle dataset_bundle.sig.json --formula Fe2O3 --out fe2o3_subset.sig.json
+matseal export-subset \
+  --bundle dataset_bundle.sig.json \
+  --formula Fe2O3 \
+  --out fe2o3_subset.sig.json
 
 # 4. Verify the redacted subset against the signed Merkle root
-matseal verify-subset --bundle fe2o3_subset.sig.json --public-key ./keys/matseal.pk.json
+matseal verify-subset \
+  --bundle fe2o3_subset.sig.json \
+  --public-key ./keys/matseal.pk.json
 
-# 5. Seal model weights (.safetensors or .npz) and bind them to the signed dataset root
-matseal seal-model --weights model.npz --secret-key ./keys/matseal.sk.json --arch MatGraphVerify-GNN --dataset-bundle dataset_bundle.sig.json --out-dir ./sealed
+# 5. Seal model weights and bind them to the signed dataset root
+matseal seal-model \
+  --weights model.npz \
+  --secret-key ./keys/matseal.sk.json \
+  --arch MatGraphVerify-GNN \
+  --dataset-bundle dataset_bundle.sig.json \
+  --out-dir ./sealed
 
 # 6. Verify model signature, file hashes, tensor schema, and dataset binding
-matseal verify-model --manifest ./sealed/matseal_mbom.sig.json --public-key ./keys/matseal.pk.json
+matseal verify-model \
+  --manifest ./sealed/matseal_mbom.sig.json \
+  --public-key ./keys/matseal.pk.json
 
-# 7. Run MatPoisonBench correctness & PQC scaling evaluation (or full paper audit via make reproduce)
+# 7. Run MatPoisonBench evaluation (or full paper audit via make reproduce)
 make bench
 ```
 
@@ -90,7 +105,7 @@ weights_path, manifest_path, envelope = seal_tensors(
     calibrator_path=Path("./calibrator.json"),
 )
 
-# Verify ML-DSA signature, hashes, schema, and dataset binding before loading weights
+# Verify ML-DSA signature, hashes, schema, and dataset binding
 manifest, numpy_state_dict = load_verified_tensors(
     manifest_path,
     kp.public_key,
@@ -110,12 +125,12 @@ make paper
 
 ## Changelog & Releases
 
-Version history is tracked in [CHANGELOG.md](CHANGELOG.md) and published with categorized commit notes, checksums, and release artifacts on [GitHub Releases](https://github.com/bl3ck/matseal/releases) via GoReleaser.
+Version history is tracked in [CHANGELOG.md](https://github.com/bl3ck/matseal/blob/main/CHANGELOG.md) and published with categorized commit notes and release artifacts on [GitHub Releases](https://github.com/bl3ck/matseal/releases) via GoReleaser.
 
 ## Contributing & Security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to open Discussions, Bug Reports, or Feature Proposals prior to creating PRs. For security vulnerabilities, please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+See [CONTRIBUTING.md](https://github.com/bl3ck/matseal/blob/main/CONTRIBUTING.md) for how to open Discussions, Bug Reports, or Feature Proposals prior to creating PRs. For security vulnerabilities, please follow [SECURITY.md](https://github.com/bl3ck/matseal/blob/main/SECURITY.md) instead of opening a public issue.
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+MIT License. See [LICENSE](https://github.com/bl3ck/matseal/blob/main/LICENSE).
