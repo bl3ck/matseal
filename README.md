@@ -125,7 +125,7 @@ make paper
 
 ## Changelog & Releases
 
-Version history is tracked in [CHANGELOG.md](https://github.com/bl3ck/matseal/blob/main/CHANGELOG.md) and published with categorized commit notes and release artifacts on [GitHub Releases](https://github.com/bl3ck/matseal/releases) via GoReleaser.
+Merges to `main` automatically publish versioned Release Candidates (`vX.Y.Z-rc.N`) on [GitHub Releases](https://github.com/bl3ck/matseal/releases), and promoted finals publish to PyPI and GitHub Releases via GoReleaser. Historical release notes are also summarized in [CHANGELOG.md](https://github.com/bl3ck/matseal/blob/main/CHANGELOG.md).
 
 ## Contributing & Security
 

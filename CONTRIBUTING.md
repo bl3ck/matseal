@@ -53,11 +53,10 @@ Do **not** report security vulnerabilities (such as signature verification bypas
 
 ## Releasing (Maintainers)
 
-Releases are restricted to the repository owner (`bl3ck`) via protected `v*` tags, GoReleaser (`.goreleaser.yaml`), and the `pypi` deployment environment:
+Releases are **CI-authoritative** and never require local version edits or local tagging:
 
-1. Update [CHANGELOG.md](CHANGELOG.md) and bump `[project].version` in `pyproject.toml` (and fallback `__version__`) via a reviewed PR into `main`.
-2. From clean `main`, run `make release VERSION=x.y.z` to push the annotated `vx.y.z` tag.
-3. `.github/workflows/publish.yml` verifies tag alignment and tests, creates the GitHub Release via GoReleaser, and awaits owner approval on the `pypi` environment before publishing to PyPI.
+1. **Automatic Release Candidates (`rc-release.yml`):** Merging a PR into `main` (for package, test, script, README, or CI changes) automatically runs verification, computes the next version (`vX.Y.Z-rc.N` from Conventional Commits via `setuptools-scm`), and publishes a GitHub **Pre-Release** via GoReleaser.
+2. **Promote Final RC -> Stable (`publish.yml`):** From GitHub Actions, trigger **Promote RC to Final & Publish** (`workflow_dispatch`) to promote the chosen (or latest) RC commit, build exact `X.Y.Z` distributions, await `@bl3ck` approval on the `pypi` environment for PyPI publication, and publish the stable GitHub Release with consolidated GoReleaser changelog notes.
 
 ## Licensing
 

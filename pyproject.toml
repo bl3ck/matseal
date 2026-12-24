@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "matseal"
-version = "0.2.1"
+dynamic = ["version"]
 description = "Post-quantum cryptographic provenance, canonical crystal Merkle proofs, and zero-pickle artifact sealing for materials informatics"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -45,6 +45,7 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.8",
     "setuptools>=68",
+    "setuptools-scm>=8",
 ]
 
 [project.urls]
@@ -62,6 +63,9 @@ matseal = "matseal.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools_scm]
+fallback_version = "0.2.1"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
