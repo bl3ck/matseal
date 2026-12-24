@@ -51,6 +51,14 @@ If you use AI coding assistants to draft code, tests, or documentation:
 
 Do **not** report security vulnerabilities (such as signature verification bypasses, canonicalization collisions exploitable for spoofing, or unsafe deserialization) in public issues or discussions. Follow [SECURITY.md](SECURITY.md).
 
+## Releasing (Maintainers)
+
+Releases are restricted to the repository owner (`bl3ck`) via protected `v*` tags, GoReleaser (`.goreleaser.yaml`), and the `pypi` deployment environment:
+
+1. Update [CHANGELOG.md](CHANGELOG.md) and bump `[project].version` in `pyproject.toml` (and fallback `__version__`) via a reviewed PR into `main`.
+2. From clean `main`, run `make release VERSION=x.y.z` to push the annotated `vx.y.z` tag.
+3. `.github/workflows/publish.yml` verifies tag alignment and tests, creates the GitHub Release via GoReleaser, and awaits owner approval on the `pypi` environment before publishing to PyPI.
+
 ## Licensing
 
 By submitting a pull request to MatSeal, you agree that your contributions will be licensed under the project's [MIT License](LICENSE).
