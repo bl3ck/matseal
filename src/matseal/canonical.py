@@ -155,9 +155,7 @@ def parse_structure_input(structure_input: dict[str, Any] | str | Structure) -> 
         if text.startswith("{"):
             return _structure_from_mapping(json.loads(text))
         if "data_" in text or "_cell_length_a" in text:
-            return CifParser.from_str(text, frac_tolerance=0.0).parse_structures(
-                primitive=False
-            )[0]
+            return CifParser.from_str(text, frac_tolerance=0.0).parse_structures(primitive=False)[0]
         return Structure.from_str(text, fmt="poscar")
     raise TypeError(f"Unsupported structure input type: {type(structure_input)!r}")
 
@@ -340,10 +338,7 @@ def canonicalize_record(
 ) -> CanonicalMaterialRecord:
     """Canonicalize a raw materials property record for content-addressed Merkle hashing."""
     formula = str(
-        record.get("formula")
-        or record.get("reduced_formula")
-        or record.get("composition")
-        or ""
+        record.get("formula") or record.get("reduced_formula") or record.get("composition") or ""
     ).strip()
     structure_raw = (
         record.get("structure")

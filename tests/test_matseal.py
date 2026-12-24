@@ -41,13 +41,17 @@ from matseal.weights import load_verified_tensors, seal_tensors
 
 def _sample_structure() -> Structure:
     lattice = Lattice.cubic(4.2)
-    return Structure(lattice, ["Fe", "Fe", "O", "O", "O"], [
-        [0.0, 0.0, 0.0],
-        [0.5, 0.5, 0.5],
-        [0.5, 0.0, 0.0],
-        [0.0, 0.5, 0.0],
-        [0.0, 0.0, 0.5],
-    ])
+    return Structure(
+        lattice,
+        ["Fe", "Fe", "O", "O", "O"],
+        [
+            [0.0, 0.0, 0.0],
+            [0.5, 0.5, 0.5],
+            [0.5, 0.0, 0.0],
+            [0.0, 0.5, 0.0],
+            [0.0, 0.0, 0.5],
+        ],
+    )
 
 
 def test_normalize_quantity_units() -> None:
@@ -263,9 +267,7 @@ def test_pqc_keygen_persistence_and_cross_backend_verify(
     assert not verify_envelope(tampered, loaded_pk)
 
     # Signature bit flip rejection across both backends
-    sig_raw = bytearray.fromhex(
-        __import__("base64").b64decode(envelope.signature_b64).hex()
-    )
+    sig_raw = bytearray.fromhex(__import__("base64").b64decode(envelope.signature_b64).hex())
     sig_raw[10] ^= 0xFF
     bad_sig_env = envelope.model_copy(
         update={"signature_b64": __import__("base64").b64encode(bytes(sig_raw)).decode("ascii")}
@@ -342,9 +344,7 @@ def test_cli_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
         {"formula": "SiO2", "property_type": "band_gap", "value": 8.9, "unit": "eV"},
         {"formula": "Fe2O3", "property_type": "formation_energy", "value": -1.7, "unit": "eV/atom"},
     ]
-    records_path.write_text(
-        "\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8"
-    )
+    records_path.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
 
     bundle_path = tmp_path / "dataset_bundle.sig.json"
     assert (

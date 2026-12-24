@@ -66,9 +66,7 @@ def _b64d(encoded: str) -> bytes:
 
 
 def _canonical_json_bytes(obj: Any) -> bytes:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
-        "utf-8"
-    )
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
 
 
 def _compute_key_id(algorithm: str, public_key: bytes) -> str:

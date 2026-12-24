@@ -146,9 +146,7 @@ def _cmd_export_subset(args: argparse.Namespace) -> int:
     bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
     envelope = bundle["envelope"]
     entries = bundle["records"]
-    matched = [
-        entry for entry in entries if entry["record"].get("reduced_formula") == args.formula
-    ]
+    matched = [entry for entry in entries if entry["record"].get("reduced_formula") == args.formula]
     if not matched:
         raise ValueError(f"No records matched reduced formula '{args.formula}' in {args.bundle}")
 
@@ -195,9 +193,7 @@ def _cmd_verify_subset(args: argparse.Namespace) -> int:
 
     entries = bundle["records"]
     if args.formula:
-        entries = [
-            e for e in entries if e["record"].get("reduced_formula") == args.formula
-        ]
+        entries = [e for e in entries if e["record"].get("reduced_formula") == args.formula]
 
     verified_indices: list[int] = []
     for entry in entries:
@@ -237,9 +233,7 @@ def _cmd_seal_model(args: argparse.Namespace) -> int:
         bundle = json.loads(args.dataset_bundle.read_text(encoding="utf-8"))
         payload = bundle["envelope"]["payload"]
         dataset_root = dataset_root or payload.get("merkle_root")
-        dataset_count = (
-            dataset_count if dataset_count is not None else payload.get("tree_size")
-        )
+        dataset_count = dataset_count if dataset_count is not None else payload.get("tree_size")
 
     weights_path, manifest_path, envelope = seal_tensors(
         tensors,
@@ -362,9 +356,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_subset.add_argument("--public-key", type=Path, required=True)
     p_subset.add_argument("--formula", default=None)
     p_subset.add_argument("--expected-key-id", default=None)
-    p_subset.add_argument(
-        "--backend", choices=["auto", "pqcrypto", "mldsa"], default="auto"
-    )
+    p_subset.add_argument("--backend", choices=["auto", "pqcrypto", "mldsa"], default="auto")
     p_subset.set_defaults(func=_cmd_verify_subset)
 
     p_seal = sub.add_parser(
@@ -391,9 +383,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_vmodel.add_argument("--calibrator", type=Path, default=None)
     p_vmodel.add_argument("--expected-key-id", default=None)
     p_vmodel.add_argument("--expected-dataset-root", default=None)
-    p_vmodel.add_argument(
-        "--backend", choices=["auto", "pqcrypto", "mldsa"], default="auto"
-    )
+    p_vmodel.add_argument("--backend", choices=["auto", "pqcrypto", "mldsa"], default="auto")
     p_vmodel.set_defaults(func=_cmd_verify_model)
 
     p_bench = sub.add_parser(

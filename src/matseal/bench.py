@@ -254,12 +254,19 @@ def run_poison_bench(
         )
 
         # 1b. Primitive/supercell invariance across benign 2x1x1 tilings
-        super_candidates = [idx for idx in struct_indices if len(parse_structure_input(
-            records[idx].get("structure")
-            or records[idx].get("structure_dict")
-            or records[idx].get("structure_cif")
-            or records[idx].get("atoms")
-        )) <= 20]
+        super_candidates = [
+            idx
+            for idx in struct_indices
+            if len(
+                parse_structure_input(
+                    records[idx].get("structure")
+                    or records[idx].get("structure_dict")
+                    or records[idx].get("structure_cif")
+                    or records[idx].get("atoms")
+                )
+            )
+            <= 20
+        ]
         if super_candidates:
             sup_chosen = [super_candidates[i % len(super_candidates)] for i in range(sample_count)]
             sup_raw = 0
@@ -322,9 +329,7 @@ def run_poison_bench(
         "record_count": len(records),
     }
     signed_monolith_env = sign_envelope(raw_archive_payload, kp)
-    monolith_ok = verify_envelope(
-        signed_monolith_env, kp.public_key, expected_key_id=kp.key_id
-    )
+    monolith_ok = verify_envelope(signed_monolith_env, kp.public_key, expected_key_id=kp.key_id)
     assert monolith_ok
 
     attacks: list[AttackOutcome] = []
