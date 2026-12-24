@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "matseal"
-version = "0.1.0"
+version = "0.2.0"
 description = "Post-quantum cryptographic provenance, canonical crystal Merkle proofs, and zero-pickle artifact sealing for materials informatics"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -34,6 +34,9 @@ dev = [
 
 [project.urls]
 Repository = "https://github.com/bl3ck/matseal"
+Releases = "https://github.com/bl3ck/matseal/releases"
+Changelog = "https://github.com/bl3ck/matseal/blob/main/CHANGELOG.md"
+Issues = "https://github.com/bl3ck/matseal/issues"
 
 [project.scripts]
 matseal = "matseal.cli:main"

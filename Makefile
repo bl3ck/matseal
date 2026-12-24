@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup install check test lint fmt format format-check build bench reproduce paper arxiv clean
+.PHONY: help setup install check test lint fmt format format-check build bench reproduce paper arxiv release clean
 
 VENV ?= .venv
 PYTHON ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3)
@@ -20,6 +20,7 @@ help:
 	@echo "  make reproduce     Reproduce paper tables and reports (scripts/reproduce_paper.py)"
 	@echo "  make paper         Compile paper/main.pdf via pdflatex + bibtex"
 	@echo "  make arxiv         Build and verify artifacts/matseal_arxiv_submission.tar.gz"
+	@echo "  make release VERSION=x.y.z  Tag and push vVERSION to trigger GoReleaser + PyPI"
 	@echo "  make clean         Remove build and cache artifacts"
 
 setup: install
@@ -68,6 +69,11 @@ arxiv: paper
 	@rm -rf /tmp/ms_arxiv_check
 	@echo "Verified isolated arXiv tarball in artifacts/matseal_arxiv_submission.tar.gz"
 
+release:
+	@test -n "$(VERSION)" || (echo "Usage: make release VERSION=0.2.0" && exit 1)
+	git tag -a "v$(VERSION)" -m "release: v$(VERSION)"
+	git push origin "v$(VERSION)"
+
 clean:
-	rm -rf build dist .pytest_cache .ruff_cache src/*.egg-info
+	rm -rf build dist py_dist .pytest_cache .ruff_cache src/*.egg-info
 	find . -name "__pycache__" -type d -prune -exec rm -rf {} +

@@ -27,7 +27,7 @@ body:
     id: version
     attributes:
       label: MatSeal & Python Version
-      placeholder: "matseal 0.1.0, Python 3.12, macOS / Linux"
+      placeholder: "matseal 0.2.0, Python 3.12, macOS / Linux"
     validations:
       required: true
   - type: textarea

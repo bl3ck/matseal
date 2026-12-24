@@ -1,6 +1,7 @@
 # MatSeal
 
 [![PyPI version](https://img.shields.io/pypi/v/matseal.svg)](https://pypi.org/project/matseal/)
+[![Release](https://img.shields.io/github/v/release/bl3ck/matseal)](https://github.com/bl3ck/matseal/releases)
 [![CI](https://github.com/bl3ck/matseal/actions/workflows/ci.yml/badge.svg)](https://github.com/bl3ck/matseal/actions/workflows/ci.yml)
 
 Post-quantum cryptographic provenance, canonical crystal Merkle proofs, and zero-pickle artifact sealing for materials informatics.
@@ -106,6 +107,10 @@ The preprint LaTeX source is in [`paper/main.tex`](https://github.com/bl3ck/mats
 ```bash
 make paper
 ```
+
+## Changelog & Releases
+
+Version history is tracked in [CHANGELOG.md](CHANGELOG.md) and published with categorized commit notes, checksums, and release artifacts on [GitHub Releases](https://github.com/bl3ck/matseal/releases) via GoReleaser.
 
 ## Contributing & Security
 
