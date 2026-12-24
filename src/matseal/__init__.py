@@ -44,16 +44,25 @@ from matseal.weights import (
 
 
 def _resolve_version() -> str:
-    pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
-    if pyproject.exists():
-        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-        version = data.get("project", {}).get("version")
-        if isinstance(version, str) and version.strip():
-            return version.strip()
     try:
         return metadata.version("matseal")
     except metadata.PackageNotFoundError:
-        return "0.2.1"
+        pass
+    repo_root = Path(__file__).resolve().parents[2]
+    if (repo_root / ".git").exists():
+        try:
+            from setuptools_scm import get_version
+
+            return get_version(root=str(repo_root), fallback_version="0.2.1")
+        except Exception:
+            pass
+    pyproject = repo_root / "pyproject.toml"
+    if pyproject.exists():
+        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        version = data.get("tool", {}).get("setuptools_scm", {}).get("fallback_version")
+        if isinstance(version, str) and version.strip():
+            return version.strip()
+    return "0.2.1"
 
 
 __version__ = _resolve_version()

@@ -45,6 +45,7 @@ changelog:
       order: 99
 
 release:
+  prerelease: auto
   extra_files:
     - glob: ./py_dist/*.whl
     - glob: ./py_dist/*.tar.gz
