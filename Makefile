@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup install check test lint fmt format build bench reproduce paper arxiv clean
+.PHONY: help setup install check test lint fmt format format-check build bench reproduce paper arxiv clean
 
 VENV ?= .venv
 PYTHON ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3)
@@ -10,10 +10,11 @@ help:
 	@echo "MatSeal: Post-Quantum & Physical Provenance for Materials Informatics"
 	@echo "====================================================================="
 	@echo "  make setup         Create $(VENV) and install editable package + dev deps"
-	@echo "  make check         Run ruff lint + pytest suite"
+	@echo "  make check         Run ruff lint + format-check + pytest suite"
 	@echo "  make test          Run pytest suite"
 	@echo "  make lint          Run ruff checks"
-	@echo "  make fmt           Format src and tests with ruff"
+	@echo "  make fmt           Format src, tests, and scripts with ruff"
+	@echo "  make format-check  Check formatting without modifying files"
 	@echo "  make build         Build wheel distribution into dist/"
 	@echo "  make bench         Run MatPoisonBench offline benchmark suite"
 	@echo "  make reproduce     Reproduce paper tables and reports (scripts/reproduce_paper.py)"
@@ -28,18 +29,21 @@ install:
 	$(VENV)/bin/pip install --upgrade pip
 	$(VENV)/bin/pip install --only-binary=:all: -e ".[dev]"
 
-check: lint test
+check: lint format-check test
 
 test:
 	$(PYTHON) -m pytest -v
 
 lint:
-	$(RUFF) check src tests
+	$(RUFF) check src tests scripts
 
 fmt: format
 
 format:
-	$(RUFF) format src tests
+	$(RUFF) format src tests scripts
+
+format-check:
+	$(RUFF) format --check src tests scripts
 
 build:
 	$(PYTHON) -m build --no-isolation

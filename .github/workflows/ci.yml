@@ -7,12 +7,38 @@ on:
     tags:
       - "v*"
   pull_request:
+    branches:
+      - main
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install ruff
+        run: python -m pip install --upgrade pip "ruff>=0.8"
+
+      - name: Lint with ruff
+        run: ruff check src tests scripts
+
+      - name: Verify formatting with ruff
+        run: ruff format --check src tests scripts
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -30,25 +56,57 @@ jobs:
 
       - name: Install package and dev dependencies
         run: |
-          python -m pip install --upgrade pip build
+          python -m pip install --upgrade pip
           python -m pip install --only-binary=:all: ".[dev]"
-
-      - name: Lint with ruff
-        run: ruff check src tests
 
       - name: Run pytest suite
         run: pytest -v
 
-      - name: Verify CLI entrypoint
-        run: matseal --help > /dev/null
+      - name: Verify CLI entrypoint and offline benchmark smoke check
+        run: |
+          matseal --help > /dev/null
+          matseal bench --sizes 20 --trials 2 > /dev/null
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
 
       - name: Build distribution artifacts
-        if: matrix.python-version == '3.12'
-        run: python -m build
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check dist/*
+
+      - name: Smoke test built wheel in isolated venv
+        run: |
+          python -m venv /tmp/smoke-venv
+          /tmp/smoke-venv/bin/pip install --upgrade pip
+          /tmp/smoke-venv/bin/pip install dist/*.whl
+          /tmp/smoke-venv/bin/python -c "import matseal"
+          /tmp/smoke-venv/bin/matseal --help > /dev/null
 
       - name: Upload package artifacts
-        if: matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4
         with:
           name: matseal-dist
           path: dist/*
+
+  ci-status:
+    name: CI
+    needs: [lint, test, package]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check all CI jobs passed
+        run: |
+          if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.package.result }}" != "success" ]; then
+            echo "lint=${{ needs.lint.result }} test=${{ needs.test.result }} package=${{ needs.package.result }}"
+            exit 1
+          fi
