@@ -4,12 +4,27 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "matseal"
-version = "0.2.0"
+version = "0.2.1"
 description = "Post-quantum cryptographic provenance, canonical crystal Merkle proofs, and zero-pickle artifact sealing for materials informatics"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 authors = [{ name = "Tanue Eugen-Bleck Mbunwo" }]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Security :: Cryptography",
+]
 dependencies = [
     "mldsa>=1.0",
     "numpy>=1.26",
@@ -33,10 +48,14 @@ dev = [
 ]
 
 [project.urls]
+Homepage = "https://github.com/bl3ck/matseal"
+Documentation = "https://github.com/bl3ck/matseal#readme"
 Repository = "https://github.com/bl3ck/matseal"
-Releases = "https://github.com/bl3ck/matseal/releases"
 Changelog = "https://github.com/bl3ck/matseal/blob/main/CHANGELOG.md"
+Releases = "https://github.com/bl3ck/matseal/releases"
 Issues = "https://github.com/bl3ck/matseal/issues"
+Support = "https://github.com/bl3ck/matseal/discussions"
+Security = "https://github.com/bl3ck/matseal/security/advisories/new"
 
 [project.scripts]
 matseal = "matseal.cli:main"

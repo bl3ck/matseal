@@ -53,7 +53,7 @@ def _resolve_version() -> str:
     try:
         return metadata.version("matseal")
     except metadata.PackageNotFoundError:
-        return "0.2.0"
+        return "0.2.1"
 
 
 __version__ = _resolve_version()
