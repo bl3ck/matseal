@@ -107,6 +107,10 @@ The preprint LaTeX source is in [`paper/main.tex`](https://github.com/bl3ck/mats
 make paper
 ```
 
+## Contributing & Security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to open Discussions, Bug Reports, or Feature Proposals prior to creating PRs. For security vulnerabilities, please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
 ## License
 
 MIT License. See [LICENSE](LICENSE).

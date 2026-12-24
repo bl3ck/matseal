@@ -1,0 +1,36 @@
+name: Feature / Design Proposal
+description: Propose a new feature, canonicalization change, or workflow before opening a PR
+title: "[Proposal]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please open and discuss design proposals here before creating a PR so we align on scope and compatibility first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What bottleneck or workflow gap does this solve in materials informatics or artifact provenance?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Design / API
+      description: Describe the CLI command, Python API, or schema changes you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Backwards Compatibility & Digest Impact
+      description: Does this alter `matseal-struct-v4`, Merkle leaf encoding, FIPS 204 envelopes, or MBOM schemas?
+    validations:
+      required: true
+  - type: checkboxes
+    id: willingness
+    attributes:
+      label: Follow-up PR
+      options:
+        - label: I am interested in submitting a PR after maintainer triage (`ready-for-pr`).

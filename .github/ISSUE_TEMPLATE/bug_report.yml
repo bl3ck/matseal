@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a reproducible bug in MatSeal canonicalization, Merkle proofs, signing, or CLI
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! For security vulnerabilities, please use private reporting (`SECURITY.md`) instead of a public issue.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Concise description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproducible Example
+      description: Provide a short Python snippet or CLI command (and sample CIF/POSCAR/dict if applicable).
+      placeholder: |
+        matseal --help
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MatSeal & Python Version
+      placeholder: "matseal 0.1.0, Python 3.12, macOS / Linux"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Output / Traceback
+      render: shell

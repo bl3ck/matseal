@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage Questions & General Ideas
+    url: https://github.com/bl3ck/matseal/discussions
+    about: Ask usage questions or brainstorm ideas in GitHub Discussions.
+  - name: Report a Security Vulnerability
+    url: https://github.com/bl3ck/matseal/security/advisories/new
+    about: Privately report cryptographic, verification, or deserialization vulnerabilities.

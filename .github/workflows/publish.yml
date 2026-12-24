@@ -10,7 +10,49 @@ permissions:
   contents: read
 
 jobs:
+  verify:
+    if: github.repository_owner == 'bl3ck' && github.actor == 'bl3ck'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify release tag matches pyproject.toml version
+        if: github.ref_type == 'tag'
+        run: |
+          python3 -c '
+          import os, tomllib
+          tag = os.environ["GITHUB_REF_NAME"]
+          with open("pyproject.toml", "rb") as f:
+              ver = tomllib.load(f)["project"]["version"]
+          expected = f"v{ver}"
+          assert tag == expected, f"Tag {tag!r} does not match pyproject.toml version {expected!r}"
+          print(f"Verified tag {tag} == {expected}")
+          '
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --only-binary=:all: ".[dev]"
+
+      - name: Lint and format check
+        run: |
+          ruff check src tests scripts
+          ruff format --check src tests scripts
+
+      - name: Run pytest suite and CLI check
+        run: |
+          pytest -v
+          matseal --help > /dev/null
+
   build:
+    needs: verify
+    if: github.repository_owner == 'bl3ck' && github.actor == 'bl3ck'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +78,7 @@ jobs:
 
   publish:
     needs: build
+    if: github.repository_owner == 'bl3ck' && github.actor == 'bl3ck'
     runs-on: ubuntu-latest
     environment:
       name: pypi
