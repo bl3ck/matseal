@@ -18,6 +18,11 @@ from pymatgen.io.cif import CifParser
 UREG = pint.UnitRegistry()
 UREG.define("atom = [entity]")
 
+STRUCT_V4 = "matseal-struct-v4"
+STRUCT_V5 = "matseal-struct-v5"
+RECORD_V1 = "matseal-canonical-v1"
+RECORD_V2 = "matseal-canonical-v2"
+
 # The 65 Sohncke space groups that permit chiral (mirror-distinct) crystal structures.
 SOHNCKE_SPACEGROUPS: frozenset[int] = frozenset(
     {
@@ -105,7 +110,7 @@ CANONICAL_UNITS: dict[str, str] = {
 class CanonicalMaterialRecord(BaseModel):
     """Canonicalized materials claim whose SHA-256 digest is format- and unit-invariant."""
 
-    schema_version: str = Field(default="matseal-canonical-v1")
+    schema_version: str = Field(default=RECORD_V2)
     reduced_formula: str
     property_type: str
     canonical_value: float
@@ -113,6 +118,7 @@ class CanonicalMaterialRecord(BaseModel):
     method_fidelity: str = Field(default="unspecified")
     functional: str = Field(default="")
     structure_digest: str | None = Field(default=None)
+    structure_schema: str | None = Field(default=None)
     source_id: str = Field(default="")
 
 
@@ -290,8 +296,17 @@ def canonicalize_structure(
     structure_input: dict[str, Any] | str | Structure,
     *,
     decimals: int = 3,
+    schema: str = STRUCT_V5,
 ) -> str:
-    """Compute an SE(3)-, primitive-cell-, symmetry-, and format-invariant crystal SHA-256 hash."""
+    """Compute an SE(3)-, primitive-cell-, symmetry-, and format-invariant crystal SHA-256 hash.
+
+    ``matseal-struct-v4`` sorted lengths and angles independently, so lattices that differ only
+    in which angle lies between which axes shared a digest. It is kept only to recompute
+    existing digests. Distances are rounded, so inputs near a rounding boundary may still
+    produce different digests after low-precision export.
+    """
+    if schema not in (STRUCT_V4, STRUCT_V5):
+        raise ValueError(f"Unsupported structure schema: {schema}")
     struct = parse_structure_input(structure_input)
     reduced = _to_primitive_niggli(struct)
     lat = reduced.lattice
@@ -311,13 +326,19 @@ def canonicalize_structure(
     pairs.sort()
 
     chiral = _chiral_signature(reduced) if (spg == 0 or spg in SOHNCKE_SPACEGROUPS) else []
-    lattice_payload = {
-        "lengths": [_quantize(x, decimals) for x in sorted(lat.abc)],
-        "angles": [_quantize(x, 1) for x in sorted(lat.angles)],
-        "volume": _quantize(lat.volume, 1),
-    }
+    lattice_payload: dict[str, Any] = {"volume": _quantize(lat.volume, 1)}
+    if schema == STRUCT_V4:
+        lattice_payload["lengths"] = [_quantize(x, decimals) for x in sorted(lat.abc)]
+        lattice_payload["angles"] = [_quantize(x, 1) for x in sorted(lat.angles)]
+    else:
+        # Pair each length with its opposite angle: (a, alpha), (b, beta), (c, gamma). The
+        # sorted pairs are independent of axis order and still determine the cell.
+        lattice_payload["axes"] = sorted(
+            [_quantize(length, decimals), _quantize(angle, 1)]
+            for length, angle in zip(lat.abc, lat.angles, strict=True)
+        )
     payload = {
-        "schema": "matseal-struct-v4",
+        "schema": schema,
         "reduced_formula": reduced.composition.reduced_formula,
         "num_sites": n_sites,
         "spg_number": spg,
@@ -335,8 +356,15 @@ def canonicalize_record(
     record: dict[str, Any],
     *,
     include_source_id: bool = False,
+    structure_schema: str = STRUCT_V5,
 ) -> CanonicalMaterialRecord:
-    """Canonicalize a raw materials property record for content-addressed Merkle hashing."""
+    """Canonicalize a raw materials property record for content-addressed Merkle hashing.
+
+    Pass ``structure_schema=STRUCT_V4`` to rebuild a legacy ``matseal-canonical-v1`` record.
+    """
+    if structure_schema not in (STRUCT_V4, STRUCT_V5):
+        raise ValueError(f"Unsupported structure schema: {structure_schema}")
+    legacy = structure_schema == STRUCT_V4
     formula = str(
         record.get("formula") or record.get("reduced_formula") or record.get("composition") or ""
     ).strip()
@@ -352,7 +380,7 @@ def canonicalize_record(
         struct_obj = parse_structure_input(structure_raw)
         if not formula:
             formula = struct_obj.composition.reduced_formula
-        struct_digest = canonicalize_structure(struct_obj)
+        struct_digest = canonicalize_structure(struct_obj, schema=structure_schema)
 
     if not formula:
         raise ValueError("Record must include 'formula', 'reduced_formula', or crystal structure.")
@@ -370,6 +398,7 @@ def canonicalize_record(
     source_id = raw_source if include_source_id else ""
 
     return CanonicalMaterialRecord(
+        schema_version=RECORD_V1 if legacy else RECORD_V2,
         reduced_formula=reduced_formula,
         property_type=prop_type,
         canonical_value=norm_val,
@@ -377,6 +406,7 @@ def canonicalize_record(
         method_fidelity=fidelity,
         functional=functional,
         structure_digest=struct_digest,
+        structure_schema=None if legacy or struct_digest is None else structure_schema,
         source_id=source_id,
     )
 
@@ -392,8 +422,15 @@ def canonical_digest(
         if isinstance(record, CanonicalMaterialRecord)
         else canonicalize_record(record, include_source_id=include_source_id)
     )
+    payload = canon.model_dump(mode="json")
+    if canon.schema_version == RECORD_V1:
+        # V1 predates structure_schema. Reject it rather than leave the field unauthenticated.
+        if payload.pop("structure_schema") is not None:
+            raise ValueError("matseal-canonical-v1 records cannot carry structure_schema.")
+    elif canon.schema_version != RECORD_V2:
+        raise ValueError(f"Unsupported canonical record schema: {canon.schema_version}")
     encoded = json.dumps(
-        canon.model_dump(mode="json"),
+        payload,
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=True,
