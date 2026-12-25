@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import stat
+from itertools import permutations
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,7 @@ from safetensors.numpy import save_file as save_safetensors_numpy
 
 from matseal.bench import BenchReport, generate_synthetic_records, run_poison_bench
 from matseal.canonical import (
+    STRUCT_V4,
     _symmetry_number,
     canonical_digest,
     canonicalize_record,
@@ -806,3 +808,41 @@ def test_salted_leaf_digest_requires_full_length_inputs() -> None:
     assert salted_leaf_digest(digest, "01" * 32) != salted_leaf_digest(digest, "02" * 32)
     with pytest.raises(ValueError, match="32 bytes"):
         salted_leaf_digest(digest, "01")
+
+
+def test_lattice_angles_stay_paired_with_axes() -> None:
+    cells = [
+        Structure(Lattice.from_parameters(4, 5, 6, *angles), ["Po"], [[0, 0, 0]])
+        for angles in permutations((76, 81, 87))
+    ]
+    assert len({canonicalize_structure(c) for c in cells}) == 6
+    assert len({canonicalize_structure(c, schema=STRUCT_V4) for c in cells}) == 1  # legacy bug
+
+    # Relabelling the axes of one lattice describes the same crystal.
+    m = cells[0].lattice.matrix
+    for order in permutations(range(3)):
+        relabelled = Structure(Lattice(m[list(order)]), ["Po"], [[0, 0, 0]])
+        assert canonicalize_structure(relabelled) == canonicalize_structure(cells[0])
+
+
+def test_legacy_digests_are_unchanged_from_0_2_2() -> None:
+    struct = _sample_structure()
+    record = {
+        "formula": "Fe2O3",
+        "property_type": "band_gap",
+        "value": 2.1,
+        "unit": "eV",
+        "structure": struct.as_dict(),
+    }
+    legacy = canonicalize_record(record, structure_schema=STRUCT_V4)
+    assert (
+        legacy.structure_digest
+        == "a16995d630e8ee87285028a4b33b8468f43b1484be1da886c79199056800eee4"
+    )
+    assert (
+        canonical_digest(legacy)
+        == "b85c35b30b9f4fe2735c2058e4254110645b93b7b890e0cb67758ebb2033b797"
+    )
+    assert canonical_digest(record) != canonical_digest(legacy)
+    with pytest.raises(ValueError, match="cannot carry structure_schema"):
+        canonical_digest(legacy.model_copy(update={"structure_schema": "forged"}))

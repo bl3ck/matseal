@@ -10,7 +10,7 @@ Post-quantum cryptographic provenance, canonical crystal Merkle proofs, and zero
 
 Materials machine learning pipelines frequently exchange crystal structures across differing file encodings (CIF, POSCAR, pymatgen dictionaries), heterogeneous property units (`meV` vs. `eV`), and serialized model checkpoints (`pickle` / `torch.load`). `MatSeal` provides four deterministic primitives to secure materials data and model supply chains:
 
-1. **Canonical Crystal & Property Hashing (`matseal.canonical`)**: Reduces crystals to tight primitive Niggli cells (`spglib`), hashes SE(3)-invariant distance spectra and local chiral handedness (`matseal-struct-v4`), and normalizes physical units via `pint` before SHA-256 hashing.
+1. **Canonical Crystal & Property Hashing (`matseal.canonical`)**: Reduces crystals to tight primitive Niggli cells (`spglib`), hashes SE(3)-invariant distance spectra and local chiral handedness (`matseal-struct-v5`), and normalizes physical units via `pint` before SHA-256 hashing.
 2. **RFC 6962 Domain-Separated Merkle Trees (`matseal.merkle`)**: Builds binary Merkle trees with `0x00` leaf prefixes and `0x01` internal node prefixes to prevent second-preimage attacks and export redacted formula subsets (`export-subset`) verifiable in $O(\log N)$ hashes.
 3. **NIST FIPS 204 ML-DSA Signing (`matseal.pqc`)**: Signs canonical dataset manifests and model manifests with ML-DSA-44, ML-DSA-65, or ML-DSA-87 (`pqcrypto`), with cross-library verification support (`pqcrypto` or pure-Python `mldsa`).
 4. **Zero-Pickle Safetensors MBOM Sealing (`matseal.weights`)**: Serializes weights exclusively via `safetensors`, binds tensor shapes, dtypes, SHA-256 digests, optional conformal calibrator hashes, and dataset Merkle roots inside a signed Model Bill of Materials (MBOM).
@@ -83,6 +83,19 @@ matseal verify-model \
 # 7. Run MatPoisonBench evaluation (or full paper audit via make reproduce)
 make bench
 ```
+
+### Format Versions
+
+| Format | Current | Still verifiable | Why it changed |
+| :--- | :--- | :--- | :--- |
+| Crystal digest | `matseal-struct-v5` | `v4` | Keeps each lattice angle paired with its axis |
+| Record | `matseal-canonical-v2` | `v1` | Records which crystal digest version was used |
+| Dataset bundle | `matseal-dataset-v2` | `v1` | Salts each leaf so exports do not leak hidden records |
+| Envelope | `matseal-envelope-v2` | `v1` | Signs `signed_at` and the rest of the header |
+
+New digests, bundles, and signatures cannot be verified by MatSeal `0.2.x`. Existing bundles still verify, but v1 bundles keep their original limits: `signed_at` is not authenticated (reported as `null`), and subset exports made from them can still leak guessable neighbouring records. Re-sign the source data to get the new protections. Because salts are random, signing the same data twice gives different Merkle roots.
+
+`signed_at` is the signer's own claim, not a trusted timestamp. The saved reports and paper were produced with `matseal-struct-v4`.
 
 ## Framework Integration (PyTorch & Conformal GNNs)
 
