@@ -679,3 +679,55 @@ def test_torch_like_tensor_duck_typing(tmp_path: Path) -> None:
     )
     _, loaded = load_verified_tensors(manifest_path, kp.public_key)
     np.testing.assert_allclose(loaded["convs.0.weight"], expected_w)
+
+
+def test_merkle_proof_position_is_bound_to_index_and_tree_size() -> None:
+    for size in range(1, 34):
+        leaves = [f"{i:064x}" for i in range(size)]
+        tree = build_merkle_tree(leaves)
+        for idx, leaf in enumerate(leaves):
+            proof = generate_proof(tree, idx, leaf)
+            assert verify_proof(proof, tree.root_hex, expected_tree_size=size)
+            assert not verify_proof(proof, tree.root_hex, expected_tree_size=size + 1)
+            for wrong in range(-1, size + 2):
+                if wrong != idx:
+                    moved = proof.model_copy(update={"leaf_index": wrong})
+                    assert not verify_proof(moved, tree.root_hex, expected_tree_size=size)
+
+
+@pytest.mark.parametrize(
+    "tamper", ["none", "entry_index", "both_indices", "tree_size", "duplicate"]
+)
+def test_verify_subset_rejects_forged_positions_and_duplicates(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], tamper: str
+) -> None:
+    assert cli_main(["keygen", "--out-dir", str(tmp_path), "--prefix", "k"]) == 0
+    records = tmp_path / "records.json"
+    records.write_text(
+        json.dumps(
+            [
+                {"formula": f, "property_type": "band_gap", "value": v, "unit": "eV"}
+                for f, v in [("Fe2O3", 2.1), ("GaAs", 1.42), ("SiC", 2.36)]
+            ]
+        ),
+        encoding="utf-8",
+    )
+    path = tmp_path / "bundle.json"
+    sign_args = ["--records", str(records), "--secret-key", str(tmp_path / "k.sk.json")]
+    assert cli_main(["sign-dataset", *sign_args, "--out", str(path)]) == 0
+
+    bundle = json.loads(path.read_text(encoding="utf-8"))
+    entry = bundle["records"][0]
+    if tamper in {"entry_index", "both_indices"}:
+        entry["leaf_index"] = 1
+    if tamper == "both_indices":
+        entry["proof"]["leaf_index"] = 1
+    if tamper == "tree_size":
+        entry["proof"]["tree_size"] = 4
+    if tamper == "duplicate":
+        bundle["records"].append(entry)
+    path.write_text(json.dumps(bundle), encoding="utf-8")
+
+    verify_args = ["--bundle", str(path), "--public-key", str(tmp_path / "k.pk.json")]
+    assert cli_main(["verify-subset", *verify_args]) == (0 if tamper == "none" else 1)
+    capsys.readouterr()

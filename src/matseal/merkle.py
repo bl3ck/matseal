@@ -98,10 +98,42 @@ def generate_proof(tree: MerkleTree, leaf_index: int, leaf_digest: str) -> Merkl
     )
 
 
-def verify_proof(proof: MerkleProof, expected_root: str | None = None) -> bool:
-    """Verify a Merkle inclusion proof against ``expected_root`` (or ``proof.root_hex``)."""
+def _expected_positions(leaf_index: int, tree_size: int) -> list[Literal["left", "right"]]:
+    """Return the sibling side at each level for ``leaf_index`` in a ``tree_size``-leaf tree."""
+    positions: list[Literal["left", "right"]] = []
+    idx, width = leaf_index, tree_size
+    while width > 1:
+        if idx % 2 == 1:
+            positions.append("left")
+        elif idx + 1 < width:
+            positions.append("right")
+        # Otherwise this is a promoted odd trailing node, which has no sibling at this level.
+        idx //= 2
+        width = (width + 1) // 2
+    return positions
+
+
+def verify_proof(
+    proof: MerkleProof,
+    expected_root: str | None = None,
+    *,
+    expected_tree_size: int | None = None,
+) -> bool:
+    """Verify a Merkle inclusion proof against ``expected_root`` (or ``proof.root_hex``).
+
+    The sibling path must match the one implied by ``leaf_index`` and ``tree_size``. Pass the
+    signed tree size as ``expected_tree_size`` so that the claimed position is authenticated.
+    """
     target_root = expected_root or proof.root_hex
     if proof.root_hex != target_root:
+        return False
+    if expected_tree_size is not None and proof.tree_size != expected_tree_size:
+        return False
+    if not 0 <= proof.leaf_index < proof.tree_size:
+        return False
+    if [step.position for step in proof.steps] != _expected_positions(
+        proof.leaf_index, proof.tree_size
+    ):
         return False
 
     cur = _hash_leaf(proof.leaf_digest)

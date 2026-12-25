@@ -189,6 +189,7 @@ def _cmd_verify_subset(args: argparse.Namespace) -> int:
 
     payload = envelope["payload"]
     merkle_root = payload["merkle_root"]
+    tree_size = int(payload["tree_size"])
     include_source_id = bool(payload.get("include_source_id", False))
 
     entries = bundle["records"]
@@ -196,6 +197,7 @@ def _cmd_verify_subset(args: argparse.Namespace) -> int:
         entries = [e for e in entries if e["record"].get("reduced_formula") == args.formula]
 
     verified_indices: list[int] = []
+    seen_indices: set[int] = set()
     for entry in entries:
         canon_rec = CanonicalMaterialRecord.model_validate(entry["record"])
         recomputed = canonical_digest(canon_rec, include_source_id=include_source_id)
@@ -205,9 +207,19 @@ def _cmd_verify_subset(args: argparse.Namespace) -> int:
                 f"{recomputed} != {entry['leaf_digest']}"
             )
         proof = MerkleProof.model_validate(entry["proof"])
-        if proof.leaf_digest != recomputed or not verify_proof(proof, expected_root=merkle_root):
-            raise ValueError(f"Merkle proof failed at leaf index {entry['leaf_index']}")
-        verified_indices.append(entry["leaf_index"])
+        if proof.leaf_index != entry["leaf_index"]:
+            raise ValueError(
+                f"Entry leaf index {entry['leaf_index']} does not match proof index "
+                f"{proof.leaf_index}"
+            )
+        if proof.leaf_digest != recomputed or not verify_proof(
+            proof, expected_root=merkle_root, expected_tree_size=tree_size
+        ):
+            raise ValueError(f"Merkle proof failed at leaf index {proof.leaf_index}")
+        if proof.leaf_index in seen_indices:
+            raise ValueError(f"Duplicate leaf index {proof.leaf_index} in bundle")
+        seen_indices.add(proof.leaf_index)
+        verified_indices.append(proof.leaf_index)
 
     print(
         json.dumps(
