@@ -15,6 +15,7 @@ from matseal.bench import run_benchmark_suite
 from matseal.canonical import CanonicalMaterialRecord, canonical_digest, canonicalize_record
 from matseal.merkle import MerkleProof, build_merkle_tree, generate_proof, verify_proof
 from matseal.pqc import (
+    SignedEnvelope,
     generate_keypair,
     load_public_key,
     load_secret_key,
@@ -178,7 +179,7 @@ def _cmd_verify_subset(args: argparse.Namespace) -> int:
     bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
     _, key_id, public_key = load_public_key(args.public_key)
     expected_key_id = args.expected_key_id or key_id
-    envelope = bundle["envelope"]
+    envelope = SignedEnvelope.model_validate(bundle["envelope"])
     if not verify_envelope(
         envelope,
         public_key,
@@ -187,7 +188,7 @@ def _cmd_verify_subset(args: argparse.Namespace) -> int:
     ):
         raise ValueError("Dataset ML-DSA signature verification failed.")
 
-    payload = envelope["payload"]
+    payload = envelope.payload
     merkle_root = payload["merkle_root"]
     tree_size = int(payload["tree_size"])
     include_source_id = bool(payload.get("include_source_id", False))
@@ -225,6 +226,7 @@ def _cmd_verify_subset(args: argparse.Namespace) -> int:
         json.dumps(
             {
                 "verified": True,
+                "signed_at": envelope.authenticated_signed_at,
                 "merkle_root": merkle_root,
                 "matched_count": len(verified_indices),
                 "verified_indices": verified_indices,

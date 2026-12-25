@@ -28,6 +28,9 @@ from matseal.merkle import (
     verify_proof,
 )
 from matseal.pqc import (
+    _DOMAIN_TAG_V1,
+    _PQCRYPTO_MAP,
+    ENVELOPE_V1,
     PqcAlgorithm,
     generate_keypair,
     load_public_key,
@@ -731,3 +734,31 @@ def test_verify_subset_rejects_forged_positions_and_duplicates(
     verify_args = ["--bundle", str(path), "--public-key", str(tmp_path / "k.pk.json")]
     assert cli_main(["verify-subset", *verify_args]) == (0 if tamper == "none" else 1)
     capsys.readouterr()
+
+
+@pytest.mark.parametrize("backend", ["pqcrypto", "mldsa"])
+def test_envelope_header_is_signed(backend: str) -> None:
+    kp = generate_keypair("ML-DSA-65")
+    env = sign_envelope({"merkle_root": "ab" * 32}, kp)
+    assert verify_envelope(env, kp.public_key, backend=backend)
+    assert env.authenticated_signed_at == env.signed_at
+    for change in (
+        {"signed_at": "1999-01-01T00:00:00+00:00"},
+        {"envelope_version": ENVELOPE_V1},
+        {"envelope_version": "matseal-envelope-v99"},
+    ):
+        assert not verify_envelope(env.model_copy(update=change), kp.public_key, backend=backend)
+
+
+def test_legacy_v1_envelope_verifies_without_authenticated_date() -> None:
+    kp = generate_keypair("ML-DSA-65")
+    env = sign_envelope({"count": 3}, kp)
+    legacy_sig = _PQCRYPTO_MAP[kp.algorithm].sign(kp.secret_key, _DOMAIN_TAG_V1 + b'{"count":3}')
+    legacy = env.model_copy(
+        update={
+            "envelope_version": ENVELOPE_V1,
+            "signature_b64": __import__("base64").b64encode(legacy_sig).decode("ascii"),
+        }
+    )
+    assert verify_envelope(legacy, kp.public_key)
+    assert legacy.authenticated_signed_at is None
