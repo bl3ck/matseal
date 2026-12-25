@@ -38,6 +38,7 @@ MatSeal is a provenance and verification library, so silent digest changes break
 
    This runs `ruff check src tests scripts`, `ruff format --check src tests scripts`, and `pytest -v`.
 5. Keep PRs small and single-purpose. Reference the related issue in your PR description using `Fixes #<number>` or `Towards #<number>`.
+6. Format PR titles as Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `docs: ...`, `ci: ...`) matching `.goreleaser.yaml`, and fill in the `## Summary` section of `.github/pull_request_template.md` (both are checked automatically in CI).
 
 ## AI-Assisted Contributions
 
