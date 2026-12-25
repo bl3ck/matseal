@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import stat
 from pathlib import Path
@@ -25,6 +26,7 @@ from matseal.merkle import (
     ProofStep,
     build_merkle_tree,
     generate_proof,
+    salted_leaf_digest,
     verify_proof,
 )
 from matseal.pqc import (
@@ -762,3 +764,45 @@ def test_legacy_v1_envelope_verifies_without_authenticated_date() -> None:
     )
     assert verify_envelope(legacy, kp.public_key)
     assert legacy.authenticated_signed_at is None
+
+
+def test_subset_export_does_not_expose_guessable_sibling(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hidden = {"formula": "GaAs", "property_type": "band_gap", "value": 1.42, "unit": "eV"}
+    shown = {"formula": "Fe2O3", "property_type": "band_gap", "value": 2.1, "unit": "eV"}
+    records = tmp_path / "records.json"
+    records.write_text(json.dumps([shown, hidden]), encoding="utf-8")
+    full, subset = tmp_path / "full.json", tmp_path / "subset.json"
+    secret, public = tmp_path / "k.sk.json", tmp_path / "k.pk.json"
+    assert cli_main(["keygen", "--out-dir", str(tmp_path), "--prefix", "k"]) == 0
+    sign_args = ["--records", str(records), "--secret-key", str(secret), "--out", str(full)]
+    assert cli_main(["sign-dataset", *sign_args]) == 0
+    export_args = ["--bundle", str(full), "--formula", "Fe2O3", "--out", str(subset)]
+    assert cli_main(["export-subset", *export_args]) == 0
+
+    hidden_entry = json.loads(full.read_text(encoding="utf-8"))["records"][1]
+    text = subset.read_text(encoding="utf-8")
+    assert hidden_entry["salt"] not in text
+    assert hidden_entry["leaf_digest"] not in text
+
+    # A correct guess of the hidden record must not match the sibling hash in the proof.
+    bundle = json.loads(text)
+    sibling = bundle["records"][0]["proof"]["steps"][0]["sibling_hex"]
+    guess = bytes.fromhex(canonical_digest(hidden))
+    assert hashlib.sha256(b"\x00" + guess).hexdigest() != sibling
+
+    verify_args = ["verify-subset", "--bundle", str(subset), "--public-key", str(public)]
+    assert cli_main(verify_args) == 0
+    for salt in (None, "00" * 32, "00"):
+        bundle["records"][0]["salt"] = salt
+        subset.write_text(json.dumps(bundle), encoding="utf-8")
+        assert cli_main(verify_args) == 1
+    capsys.readouterr()
+
+
+def test_salted_leaf_digest_requires_full_length_inputs() -> None:
+    digest = "ab" * 32
+    assert salted_leaf_digest(digest, "01" * 32) != salted_leaf_digest(digest, "02" * 32)
+    with pytest.raises(ValueError, match="32 bytes"):
+        salted_leaf_digest(digest, "01")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import secrets
 from dataclasses import dataclass
 from typing import Literal
 
@@ -10,6 +11,8 @@ from pydantic import BaseModel
 
 _LEAF_DOMAIN = b"\x00"
 _NODE_DOMAIN = b"\x01"
+_SALTED_LEAF_TAG = b"MATSEAL-SALTED-LEAF-V1\x00"
+_SALT_BYTES = 32
 
 
 class ProofStep(BaseModel):
@@ -39,6 +42,20 @@ class MerkleTree:
     @property
     def root_hex(self) -> str:
         return self.levels[-1][0].hex()
+
+
+def generate_salt() -> str:
+    """Return a fresh random 256-bit leaf salt as hex."""
+    return secrets.token_hex(_SALT_BYTES)
+
+
+def salted_leaf_digest(record_digest: str, salt: str) -> str:
+    """Commit to ``record_digest`` with ``salt`` so sibling hashes cannot be guessed."""
+    salt_bytes = bytes.fromhex(salt)
+    digest_bytes = bytes.fromhex(record_digest)
+    if len(salt_bytes) != _SALT_BYTES or len(digest_bytes) != 32:
+        raise ValueError("Leaf salt and record digest must each be 32 bytes.")
+    return hashlib.sha256(_SALTED_LEAF_TAG + salt_bytes + digest_bytes).hexdigest()
 
 
 def _hash_leaf(leaf_hex: str) -> bytes:

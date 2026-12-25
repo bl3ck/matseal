@@ -13,7 +13,14 @@ from safetensors.numpy import load_file as load_safetensors_numpy
 
 from matseal.bench import run_benchmark_suite
 from matseal.canonical import CanonicalMaterialRecord, canonical_digest, canonicalize_record
-from matseal.merkle import MerkleProof, build_merkle_tree, generate_proof, verify_proof
+from matseal.merkle import (
+    MerkleProof,
+    build_merkle_tree,
+    generate_proof,
+    generate_salt,
+    salted_leaf_digest,
+    verify_proof,
+)
 from matseal.pqc import (
     SignedEnvelope,
     generate_keypair,
@@ -24,6 +31,9 @@ from matseal.pqc import (
     verify_envelope,
 )
 from matseal.weights import load_verified_tensors, seal_tensors
+
+_DATASET_V1 = "matseal-dataset-v1"  # unsalted leaves; verification only
+_DATASET_V2 = "matseal-dataset-v2"  # each leaf is salted with a per-record random value
 
 
 def _load_records(path: Path) -> tuple[list[dict[str, Any]], bool]:
@@ -94,13 +104,15 @@ def _cmd_sign_dataset(args: argparse.Namespace) -> int:
     canon_records = [
         canonicalize_record(rec, include_source_id=args.include_source_id) for rec in raw_records
     ]
+    salts = [generate_salt() for _ in canon_records]
     digests = [
-        canonical_digest(cr, include_source_id=args.include_source_id) for cr in canon_records
+        salted_leaf_digest(canonical_digest(cr, include_source_id=args.include_source_id), salt)
+        for cr, salt in zip(canon_records, salts, strict=True)
     ]
     tree = build_merkle_tree(digests)
 
     payload = {
-        "schema_version": "matseal-dataset-v1",
+        "schema_version": _DATASET_V2,
         "dataset_name": args.dataset_name,
         "tree_size": tree.tree_size,
         "merkle_root": tree.root_hex,
@@ -109,12 +121,13 @@ def _cmd_sign_dataset(args: argparse.Namespace) -> int:
     envelope = sign_envelope(payload, kp)
 
     entries = []
-    for idx, (cr, digest) in enumerate(zip(canon_records, digests, strict=True)):
+    for idx, (cr, salt, digest) in enumerate(zip(canon_records, salts, digests, strict=True)):
         proof = generate_proof(tree, idx, digest)
         entries.append(
             {
                 "leaf_index": idx,
                 "record": cr.model_dump(mode="json"),
+                "salt": salt,
                 "leaf_digest": digest,
                 "proof": proof.model_dump(mode="json"),
             }
@@ -189,6 +202,9 @@ def _cmd_verify_subset(args: argparse.Namespace) -> int:
         raise ValueError("Dataset ML-DSA signature verification failed.")
 
     payload = envelope.payload
+    dataset_schema = payload.get("schema_version")
+    if dataset_schema not in (_DATASET_V1, _DATASET_V2):
+        raise ValueError(f"Unsupported dataset schema version: {dataset_schema}")
     merkle_root = payload["merkle_root"]
     tree_size = int(payload["tree_size"])
     include_source_id = bool(payload.get("include_source_id", False))
@@ -202,6 +218,10 @@ def _cmd_verify_subset(args: argparse.Namespace) -> int:
     for entry in entries:
         canon_rec = CanonicalMaterialRecord.model_validate(entry["record"])
         recomputed = canonical_digest(canon_rec, include_source_id=include_source_id)
+        if dataset_schema == _DATASET_V2:
+            if not entry.get("salt"):
+                raise ValueError(f"Missing leaf salt at index {entry['leaf_index']}")
+            recomputed = salted_leaf_digest(recomputed, entry["salt"])
         if recomputed != entry["leaf_digest"]:
             raise ValueError(
                 f"Leaf digest mismatch at index {entry['leaf_index']}: "
