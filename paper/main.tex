@@ -1,6 +1,6 @@
-\documentclass[10pt]{article}
+\documentclass[10pt,twocolumn]{article}
 \usepackage[T1]{fontenc}
-\usepackage[margin=0.75in,columnsep=0.22in]{geometry}
+\usepackage[margin=0.68in,columnsep=0.22in]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
@@ -21,9 +21,9 @@
 \definecolor{msInk}{HTML}{1E293B}
 \definecolor{msSlate}{HTML}{475569}
 \definecolor{msPaper}{HTML}{FFFFFF}
-\definecolor{msStone}{HTML}{F8F8F6}
+\definecolor{msMutedFill}{HTML}{F1F5F9}
 \definecolor{msAccentEdge}{HTML}{2B4C7E}
-\definecolor{msAccentFill}{HTML}{F3F6FA}
+\definecolor{msAccentFill}{HTML}{EFF4FA}
 
 \title{\textbf{MatSeal}: An Open-Source Tool for Post-Quantum Provenance, Primitive-Cell Crystal Merkle Proofs, and Zero-Pickle Model Sealing}
 \author{
@@ -38,31 +38,47 @@
 \renewcommand{\dbltopfraction}{0.9}
 \sloppy
 
+\twocolumn[
+\begin{@twocolumnfalse}
 \maketitle
-\vspace{-0.5em}
+\vspace{-1.1em}
 \begin{center}
-\begin{minipage}{0.92\textwidth}
+\begin{minipage}{0.95\textwidth}
 \begin{abstract}
-\noindent Automated materials discovery workflows exchange crystal structures across heterogeneous file serializations (CIF, POSCAR, JSON dictionaries, conventional vs.\ primitive cells, and supercells), mismatched physical units (\texttt{meV} vs.\ \texttt{eV}), and unauthenticated neural network checkpoints (\texttt{pickle} / \texttt{torch.load}). Standard cryptographic signing over raw files breaks under benign format or unit conversions and offers neither selective record disclosure nor safe sidecar binding for calibrated model weights. We present \textbf{MatSeal} (\texttt{pip install matseal}), an open-source Python tool and empirical canonicalization audit unifying three primitives: (1) an SE(3)-, primitive-cell-, and unit-invariant crystal hashing layer (\texttt{matseal-struct-v4}) combining tight \texttt{spglib} primitive reduction, Niggli distance spectra, shell-complete signed tetrahedral handedness across Sohncke and large-cell structures, and \texttt{pint} unit normalization; (2) RFC 6962 domain-separated binary Merkle trees signed under NIST FIPS 204 ML-DSA (\texttt{ML-DSA-44/65/87}) with a redacted \texttt{export-subset} workflow for $O(\log N)$ record inclusion proofs without redistributing unrelated entries; and (3) zero-pickle \texttt{safetensors} Model Bills of Materials (MBOMs) cryptographically binding tensor schemas, conformal calibration files, and dataset Merkle roots.
+\noindent Materials discovery workflows exchange crystal structures across CIF, POSCAR, JSON dictionaries, primitive vs.\ conventional cells, and supercells. They also mix physical units such as \texttt{meV} and \texttt{eV}, and load neural network weights through unsafe \texttt{pickle} checkpoints. Standard raw-file SHA-256 checksums break under valid format or unit conversions, cannot verify redacted subsets, and leave external calibration files unbound. We present \textbf{MatSeal} (\texttt{pip install matseal}), an open-source Python tool uniting three primitives: (1) \texttt{matseal-struct-v4}, an SE(3)-, primitive-cell-, chiral-, and unit-invariant crystal hash combining tight \texttt{spglib} reduction, Niggli distance spectra, tetrahedral handedness, and \texttt{pint} normalization; (2) RFC 6962 binary Merkle trees signed under NIST FIPS 204 ML-DSA (\texttt{ML-DSA-44/65/87}) with \texttt{export-subset} for $O(\log N)$ inclusion proofs; and (3) zero-pickle \texttt{safetensors} Model Bills of Materials (MBOMs) binding tensor schemas, conformal calibrators, and dataset Merkle roots.
 
-\vspace{0.5em}
-\noindent Auditing $1{,}000$ crystals and the full $93{,}902$-structure NIST JARVIS-DFT-3D corpus, raw hashes fail $100\%$ of CIF/POSCAR/unit conversions and naive Niggli fractional-coordinate hashes fail $16.6\%$ ($166/1{,}000$) of CIF/POSCAR round-trips and $100\%$ ($812/812$) of supercells, whereas \texttt{matseal-struct-v4} achieves $99.8\%$ ($998/1{,}000$) CIF/POSCAR invariance at $0.001\,\text{\AA}$ resolution ($100.0\%$ at $0.01\,\text{\AA}$), $100.0\%$ ($812/812$) $2\times 1\times 1$ supercell invariance, $0$ cross-spacegroup collisions across all $93{,}902$ crystals ($1{,}393$ same-spacegroup duplicate/near-duplicate buckets at $0.001\,\text{\AA}$), and mirror-image separation across $P2_1$, $P2_12_12_1$, $P3_121/P3_221$, and distorted $>64$-site chiral cells. Compared against a signed monolithic raw-SHA-256 baseline that rejects benign repackaging and misses sidecar tampering ($7/20$ caught on weight-only signatures), \textbf{MatSeal} passes $100\%$ of post-signing integrity and binding checks across \textbf{MatPoisonBench} ($7{,}069$ JARVIS + Foundry-ML records) and verifies ML-DSA-65 GNN MBOMs in $1.36$ to $3.00\,\text{ms}$. Across $1{,}000$ JARVIS crystals with \texttt{CrystalPlausibilityGNN}, unguarded $10\%$ non-zero \texttt{eV/meV} calibration spoofing inflates conformal interval width from $1.42\,\text{eV}$ to $1{,}974.75\,\text{eV}$ and unauthenticated calibrator tampering drops $95\%$ empirical coverage to $66.8\%$, both blocked prior to inference.
+\vspace{0.45em}
+\noindent Across $1{,}000$ crystal round-trips and all $93{,}902$ NIST JARVIS-DFT-3D structures, raw hashes fail $100\%$ of format and unit conversions, and naive fractional Niggli hashes fail $16.6\%$ ($166/1{,}000$) of CIF/POSCAR pairs and $100\%$ ($812/812$) of supercells. By contrast, \texttt{matseal-struct-v4} preserves $99.8\%$ ($998/1{,}000$) of CIF/POSCAR round-trips at $0.001\,\text{\AA}$ resolution and $100.0\%$ ($1{,}000/1{,}000$) at $0.01\,\text{\AA}$, preserves $100.0\%$ ($812/812$) of $2\times 1\times 1$ supercells, passes $7/7$ chiral controls, and produces $0$ cross-spacegroup collisions across all $93{,}902$ crystals ($1{,}393$ same-spacegroup buckets at $0.001\,\text{\AA}$). Full-corpus hashing runs at $5.22\,\text{ms/crystal}$, and single $17$-step proofs verify in $2.499\,\text{ms}$.
+
+\vspace{0.45em}
+\noindent On \textbf{MatPoisonBench} ($7{,}069$ JARVIS and Foundry-ML records), a signed raw-SHA-256 baseline blocks benign repackaging and misses $13/20$ checkpoint attacks ($7/20$ caught on weight-only signatures). \textbf{MatSeal} passes $100\%$ of post-signing integrity checks and verifies ML-DSA-65 GNN MBOMs in $1.36$ to $3.00\,\text{ms}$. Across $1{,}000$ JARVIS crystals with \texttt{CrystalPlausibilityGNN}, unguarded $10\%$ non-zero \texttt{eV/meV} calibration spoofing inflates conformal interval width from $1.42\,\text{eV}$ to $1{,}974.75\,\text{eV}$, and silent calibrator tampering drops $95\%$ empirical coverage to $66.8\%$. \textbf{MatSeal} blocks both attacks prior to inference.
 \end{abstract}
 \end{minipage}
 \end{center}
-\newpage
-\twocolumn
+\vspace{0.55em}
+\end{@twocolumnfalse}
+]
 
 \section{Introduction}
-Machine learning interatomic potentials and crystal property predictors rely on large community corpora such as NIST JARVIS-DFT~\cite{choudhary2020jarvis} and Foundry-ML~\cite{schmidt2024foundry}. Yet data and checkpoint exchange across automated materials workflows lacks practical content-addressed provenance:
+Consider a routine workflow in computational materials science. A researcher downloads crystal data from NIST JARVIS-DFT~\cite{choudhary2020jarvis} or Foundry-ML~\cite{schmidt2024foundry}, exports a CIF file to POSCAR for simulation, or tiles a primitive cell into a $2\times 1\times 1$ supercell. Every atom and physical lattice stays identical, yet the file bytes change completely and any raw SHA-256 checksum fails. A second, quieter failure occurs during model deployment. A graph neural network (GNN) checkpoint loads via Python \texttt{pickle} (\texttt{torch.load}), exposing the host to arbitrary code execution, while its companion \texttt{calibrator.json} file sits unsigned beside the weights. As our experiments show, silently altering \texttt{calibrator.json} or mixing \texttt{eV} and \texttt{meV} calibration targets leaves predicted band gaps unchanged while collapsing $95\%$ conformal coverage to $66.8\%$ or inflating interval widths to $1{,}974.75\,\text{eV}$.
+
+Existing tools protect only parts of this pipeline. Raw SHA-256 digests guarantee byte-level integrity, yet they reject harmless format or unit conversions and cannot prove membership for a single chemical subset without shipping the full archive. Safe tensor containers such as \texttt{safetensors} remove \texttt{pickle} code execution risks from weight arrays, yet they do not bind external calibration sidecars or training dataset roots, nor do they provide post-quantum signatures aligned with NIST FIPS 204~\cite{nist2024fips204} and NIST IR 8547~\cite{moody2026nistir8547}. Meanwhile, crystallographic comparison tools such as \texttt{pymatgen.StructureMatcher}~\cite{ong2013pymatgen} and continuous Pointwise Distance Distributions (PDD)~\cite{widdowson2022pdd} match periodic structures geometrically, yet pairwise matchers cannot act as deterministic hash keys in an $O(\log N)$ Merkle tree, and continuous distributions do not serialize directly into fixed SHA-256 leaves with physical unit normalization. This leaves a clear research gap: \emph{how can we build a fast, deterministic cryptographic provenance layer that remains invariant across valid crystal and unit conversions, supports redacted subset proofs under post-quantum signatures, and verifies GNN weights together with their conformal calibration state prior to inference?}
+
+We address four concrete failure modes across materials data and model exchange:
 \begin{enumerate}
-  \item \textbf{Representation, cell, and unit sensitivity:} Equivalent crystals serialized in CIF vs.\ POSCAR, stored as conventional vs.\ primitive cells or exact supercells, or reported in \texttt{meV} vs.\ \texttt{eV} yield completely different raw-file SHA-256 digests, causing signed file hashes to reject valid conversions.
-  \item \textbf{All-or-nothing monolithic file hashes:} Conventional dataset checksums require redistributing and hashing the full archive rather than verifying membership of isolated entries or redacted chemical subsets (e.g., $\text{Fe}_2\text{O}_3$ records).
-  \item \textbf{Unbound and unsafe ML checkpoints:} Standard PyTorch \texttt{pickle} checkpoints risk arbitrary code execution upon loading and fail to bind weight tensors to external uncertainty calibrators or training-split lineages.
-  \item \textbf{Post-quantum transition readiness:} Long-lived scientific repositories must adopt post-quantum signature standards such as NIST FIPS 204 (ML-DSA)~\cite{nist2024fips204} aligned with NIST IR 8547~\cite{moody2026nistir8547}.
+  \item \textbf{Format, cell, and unit sensitivity:} Equivalent crystals exported as CIF vs.\ POSCAR, stored as conventional vs.\ primitive cells or exact supercells, or reported in \texttt{meV} vs.\ \texttt{eV} yield completely different raw SHA-256 digests.
+  \item \textbf{All-or-nothing archive hashes:} Whole-archive checksums force recipients to download and hash every record rather than verifying isolated rows or redacted chemical subsets (such as $\text{Fe}_2\text{O}_3$).
+  \item \textbf{Unbound and unsafe checkpoints:} PyTorch \texttt{pickle} checkpoints carry arbitrary code execution risk and fail to bind tensor schemas, external calibrators, and training roots.
+  \item \textbf{Post-quantum transition readiness:} Long-lived scientific repositories need post-quantum signature support via NIST FIPS 204 (ML-DSA)~\cite{nist2024fips204} aligned with NIST IR 8547~\cite{moody2026nistir8547}.
 \end{enumerate}
 
-We introduce \textbf{MatSeal}, an open-source Python library and CLI (\texttt{pip install matseal}) designed around these constraints (Figure~\ref{fig:arch}). We also establish clear threat-model boundaries upfront: cryptographic hashing and signatures enforce \emph{post-signing integrity and authenticity}; they detect unauthorized modifications made after a custodian signs a bundle, but cannot detect records that were already mislabeled prior to signing (where physical plausibility filters such as \textbf{MatGraphVerify} remain essential).
+We introduce \textbf{MatSeal} (\texttt{pip install matseal}), an open-source Python library and CLI designed around these constraints (Figure~\ref{fig:arch}). Our work makes three contributions:
+\begin{itemize}
+  \item \textbf{Physical and geometric crystal hashing:} We design \texttt{matseal-struct-v4}, combining tight \texttt{spglib} primitive reduction, Niggli distance spectra, shell-complete chiral handedness checks, and \texttt{pint} unit normalization, and audit it across all $93{,}902$ JARVIS-DFT-3D crystals.
+  \item \textbf{Redacted post-quantum dataset proofs:} We pair RFC 6962 binary Merkle trees with NIST FIPS 204 ML-DSA envelopes so custodians can export chemical subsets (\texttt{export-subset}) with $O(\log N)$ inclusion proofs.
+  \item \textbf{Zero-pickle MBOMs and tampering audit:} We bind \texttt{safetensors} weights, tensor schemas, \texttt{calibrator.json}, and dataset roots in signed MBOMs, and evaluate end-to-end resilience on $7{,}069$ \textbf{MatPoisonBench} records and \texttt{CrystalPlausibilityGNN}.
+\end{itemize}
+We state our threat-model boundary explicitly upfront: cryptographic hashing and signatures guarantee \emph{post-signing integrity and authenticity}. They detect unauthorized edits made after a custodian signs a bundle, whereas records mislabeled prior to signing require domain plausibility checks such as \textbf{MatGraphVerify}.
 
 \begin{figure*}[t]
 \centering
@@ -71,14 +87,18 @@ We introduce \textbf{MatSeal}, an open-source Python library and CLI (\texttt{pi
   font=\footnotesize\sffamily,
   >=Stealth,
   node distance=5mm and 5.5mm,
-  basebox/.style={rounded corners=3pt, line width=0.75pt, align=center, inner xsep=6pt, inner ysep=5pt, minimum height=15mm},
+  basebox/.style={rounded corners=3pt, line width=0.75pt, align=center, inner xsep=5.5pt, inner ysep=5pt, minimum height=14.5mm},
   neutralbox/.style={basebox, draw=msInk, fill=msPaper},
   symbox/.style={basebox, draw=msSlate, fill=msPaper},
   pqcbox/.style={basebox, draw=msAccentEdge, fill=msAccentFill, line width=0.95pt},
   outbox/.style={basebox, draw=msInk, fill=msPaper, line width=0.85pt},
+  minibox/.style={rounded corners=2.5pt, line width=0.65pt, align=center, inner xsep=4.5pt, inner ysep=3.5pt, font=\scriptsize\sffamily},
+  okbox/.style={minibox, draw=msAccentEdge, fill=msAccentFill, line width=0.9pt},
+  warnbox/.style={minibox, draw=msInk, fill=msMutedFill, dashed, line width=0.9pt},
   fwd/.style={->, line width=0.8pt, draw=msInk}
 ]
 
+% Panel (a)
 \node[neutralbox, text width=2.65cm] (raw)
   {\textbf{Crystal Corpus}\\[1pt]{\scriptsize CIF / POSCAR / Supercell\\ \texttt{meV} or \texttt{eV} units\\ Formula subsets}};
 
@@ -100,39 +120,92 @@ We introduce \textbf{MatSeal}, an open-source Python library and CLI (\texttt{pi
 \draw[fwd] (pqc) -- (mbom);
 
 \begin{scope}[on background layer]
-  \node[draw=msSlate!55, dashed, rounded corners=4pt, fill=msStone, fit=(canon)(merkle), inner sep=5pt,
-        label={[font=\scriptsize\sffamily\bfseries, text=msSlate, yshift=1pt]above:Physical \& Merkle Canonicalization}] {};
-  \node[draw=msAccentEdge!55, dashed, rounded corners=4pt, fill=msAccentFill!65, fit=(pqc), inner sep=5pt,
-        label={[font=\scriptsize\sffamily\bfseries, text=msAccentEdge, yshift=1pt]above:Post-Quantum Root}] {};
+  \node[draw=msSlate!55, dashed, rounded corners=4pt, fill=msMutedFill!65, fit=(canon)(merkle), inner sep=5pt,
+        label={[font=\scriptsize\sffamily\bfseries, text=msSlate, yshift=1pt]above:Physical \& Merkle Canonicalization}] (bgcanon) {};
+  \node[draw=msAccentEdge!65, dashed, rounded corners=4pt, fill=msAccentFill!75, fit=(pqc), inner sep=5pt,
+        label={[font=\scriptsize\sffamily\bfseries, text=msAccentEdge, yshift=1pt]above:Post-Quantum Root}] (bgpqc) {};
+\end{scope}
+
+\node[anchor=south west, font=\footnotesize\sffamily\bfseries, text=msInk] at ($(raw.north west)+(0,0.48cm)$)
+  {(a) End-to-End Provenance Pipeline};
+
+% Panel (b)
+\coordinate (pbTop) at ($(raw.south west)+(0,-0.66cm)$);
+\node[anchor=north west, font=\footnotesize\sffamily\bfseries, text=msInk] (pbTitle) at (pbTop)
+  {(b) Worked Input/Output Guarantees};
+
+% Left worked example: CIF vs POSCAR
+\node[minibox, draw=msSlate, fill=msPaper, text width=2.70cm, minimum height=10.5mm, anchor=north west] (exCif)
+  at ($(pbTitle.south west)+(0.12cm,-0.16cm)$)
+  {\textbf{CIF Export}\\ {\scriptsize $\alpha$-quartz $\text{SiO}_2$ ($P3_121$)}\\ {\scriptsize Raw: \texttt{71b29d79...}}};
+
+\node[minibox, draw=msSlate, fill=msPaper, text width=2.70cm, minimum height=10.5mm, below=2.5mm of exCif] (exPos)
+  {\textbf{POSCAR / $2{\times}1{\times}1$}\\ {\scriptsize Different file bytes}\\ {\scriptsize Raw: \texttt{b62bbf87...}}};
+
+\node[minibox, draw=msAccentEdge, fill=msAccentFill, text width=2.65cm, minimum height=12mm, anchor=west] (exHash)
+  at ($(exCif.east)!0.5!(exPos.east)+(0.45cm,0)$)
+  {\textbf{\texttt{matseal-struct-v4}}\\ {\scriptsize Same leaf digest:}\\ {\scriptsize \texttt{f99adacf40fb...}}};
+
+\node[okbox, text width=2.35cm, minimum height=12mm, right=4.5mm of exHash] (exOk)
+  {\textbf{[PASS] Verified}\\ {\scriptsize $O(\log N)$ Merkle proof}\\ {\scriptsize + ML-DSA root}};
+
+\draw[fwd] (exCif.east) -- (exHash.west);
+\draw[fwd] (exPos.east) -- (exHash.west);
+\draw[fwd] (exHash.east) -- (exOk.west);
+
+% Right worked example: Tampered calibrator (top-aligned with exCif)
+\node[minibox, draw=msSlate, fill=msPaper, text width=2.95cm, minimum height=10.5mm, anchor=north west] (exWt)
+  at ($(exOk.east |- exCif.north)+(0.70cm,0)$)
+  {\textbf{\texttt{model.safetensors}}\\ {\scriptsize $42$ tensors (zero pickle)}\\ {\scriptsize Clean MAE $0.3353\,\text{eV}$}};
+
+\node[warnbox, text width=2.95cm, minimum height=10.5mm, below=2.5mm of exWt] (exCal)
+  {\textbf{[SPOOF] \texttt{calibrator.json}}\\ {\scriptsize $10\%$ \texttt{eV}$\rightarrow$\texttt{meV} spoof}\\ {\scriptsize Width: $1{,}974.75\,\text{eV}$}};
+
+\node[minibox, draw=msAccentEdge, fill=msAccentFill, text width=2.35cm, minimum height=12mm, anchor=west] (exMbom)
+  at ($(exWt.east)!0.5!(exCal.east)+(0.42cm,0)$)
+  {\textbf{MBOM Guard}\\ {\scriptsize \texttt{calibrator\_sha256}}\\ {\scriptsize \& root binding check}};
+
+\node[warnbox, text width=2.65cm, minimum height=12mm, right=4.2mm of exMbom] (exBlock)
+  {\textbf{[BLOCKED] Pre-Inf.}\\ {\scriptsize In $1.36$ to $3.00\,\text{ms}$}\\ {\scriptsize Stops $66.8\%$ cov.\ drop}};
+
+\draw[fwd] (exWt.east) -- (exMbom.west);
+\draw[fwd] (exCal.east) -- (exMbom.west);
+\draw[fwd] (exMbom.east) -- (exBlock.west);
+
+\begin{scope}[on background layer]
+  \node[draw=msSlate!45, rounded corners=4pt, fill=msMutedFill!55, fit=(exCif)(exPos)(exHash)(exOk), inner sep=5pt] (pbLeft) {};
+  \node[draw=msSlate!45, rounded corners=4pt, fill=msMutedFill!55, fit=(exWt)(exCal)(exMbom)(exBlock), inner sep=5pt] (pbRight) {};
 \end{scope}
 
 \end{tikzpicture}%
 }
-\caption{End-to-end \textbf{MatSeal} pipeline. Crystal inputs are reduced to tight primitive Niggli cells and canonicalized physically and geometrically (\texttt{matseal-struct-v4}), committed into domain-separated RFC 6962 Merkle trees supporting redacted subset export, signed under NIST FIPS 204 ML-DSA, and bound into zero-pickle \texttt{safetensors} MBOMs.}
+\caption{End-to-end \textbf{MatSeal} pipeline and worked input/output guarantees. (a) Crystal inputs are reduced to primitive Niggli cells, canonicalized (\texttt{matseal-struct-v4}), hashed into RFC 6962 Merkle trees, signed under NIST FIPS 204 ML-DSA, and bound into zero-pickle \texttt{safetensors} MBOMs. (b) Equivalent CIF and POSCAR exports produce distinct raw SHA-256 bytes yet share one verified \texttt{matseal-struct-v4} digest, whereas tampered calibration sidecars are blocked before GNN inference.}
 \label{fig:arch}
 \end{figure*}
 
-\section{Software Architecture and Design}
+\section{Methodology}
+MatSeal converts raw crystal structures and physical properties into deterministic canonical digests using \texttt{matseal-struct-v4} and \texttt{pint}. It commits those digests into a domain-separated RFC 6962 Merkle tree signed under NIST FIPS 204 ML-DSA, enabling compact subset sharing via \texttt{export-subset}. Finally, it packages trained model weights in zero-pickle \texttt{safetensors} files bound inside signed MBOMs alongside tensor schemas, calibration sidecars, and the dataset Merkle root.
 
 \subsection{Primitive-Cell, Chiral, and Unit Canonicalization}
-Empirical auditing of earlier digest prototypes across $1{,}000$ JARVIS-DFT-3D CIF/POSCAR pairs uncovered three concrete failure modes in naive coordinate hashing: (i) symmetric Niggli axis permutations swap coordinates (e.g., $\text{Be}_2\text{OsRu}$ inverting $0.25$ and $0.75$) and heuristic CIF parser tolerances ($10^{-4}$ shifts near $1/3$) cause $16.6\%$ failures ($166/1{,}000$) in fractional-coordinate Niggli hashes (\texttt{v1}); (ii) Niggli reduction alone leaves conventional vs.\ primitive cells and exact periodic supercells unaligned ($0/812$ supercell preservation); and (iii) relying solely on \texttt{spglib} spacegroup numbers up to $32$ sites misses same-spacegroup chiral mirrors in Sohncke groups like $P2_1$ (\#4) and $P2_12_12_1$ (\#19) as well as large ($>32$-site) chiral supercells.
+Auditing earlier digest prototypes across $1{,}000$ JARVIS-DFT-3D CIF/POSCAR pairs uncovered three concrete failure modes in naive coordinate hashing. First, symmetric Niggli axis permutations swap coordinates (such as $\text{Be}_2\text{OsRu}$ inverting $0.25$ and $0.75$) and heuristic CIF parser rounding ($10^{-4}$ shifts near $1/3$) cause $16.6\%$ failures ($166/1{,}000$) in fractional-coordinate Niggli hashes (\texttt{v1}). Second, Niggli reduction alone leaves conventional vs.\ primitive cells and exact periodic supercells unaligned ($0/812$ supercells preserved). Third, relying only on \texttt{spglib} spacegroup numbers up to $32$ sites misses same-spacegroup chiral mirrors in Sohncke groups like $P2_1$ (\#4) and $P2_12_12_1$ (\#19), as well as large ($>32$-site) chiral supercells. To resolve all three failures, \texttt{matseal-struct-v4} applies two sets of canonical checks:
 
-In \texttt{matseal-struct-v4}, CIF parsing via \texttt{pymatgen}~\cite{ong2013pymatgen} disables implicit fractional rounding (\texttt{frac\_tolerance=0.0}), reduces structures via \texttt{spglib.find\_primitive}~\cite{togo2024spglib} at tight Cartesian tolerance (\texttt{symprec=1e-4}\,\AA) so exact supercells and conventional cells unify without collapsing slightly distorted polymorphs (such as $2$-site tetragonal \texttt{JVASP-103217} vs.\ $1$-site cubic Sb), and applies Niggli reduction. It then hashes: (a) reduced stoichiometry and primitive site count, (b) sorted lattice lengths, angles, and volume, (c) sorted element-labeled minimum-image pairwise distances ($0.001\,\text{\AA}$ default; $0.01\,\text{\AA}$ optional), (d) \texttt{spglib} international spacegroup number (up to $64$ sites, \texttt{symprec=1e-3}), and (e) an $SE(3)$-invariant signed handedness multiset whenever \texttt{spg\_number} is $0$ ($>64$ sites) or belongs to the $65$ chiral Sohncke space groups. Specifically, for each site's shell-complete nearest-neighbor cluster (cut at a $>0.05\,\text{\AA}$ radial gap), ordered neighbor triplets $(v_a, v_b, v_c)$ separated strictly beyond float noise ($>0.01\,\text{\AA}$ difference in radial or cross-neighbor distances, or distinct species) emit $\operatorname{sgn}(\det(v_a, v_b, v_c))$ when $|\det| \ge 0.1\,\text{\AA}^3$, preserving $SO(3)$ rotations ($\det R = +1$) while flipping under mirror reflections ($\det M = -1$). Physical quantities normalize to SI defaults via \texttt{pint} (\texttt{eV}, \texttt{eV/atom}, \texttt{GPa}, \texttt{g/cm$^3$}).
+\paragraph{Structure and unit checks.}
+CIF parsing via \texttt{pymatgen}~\cite{ong2013pymatgen} disables implicit fractional rounding (\texttt{frac\_tolerance=0.0}). Structures are reduced via \texttt{spglib.find\_primitive}~\cite{togo2024spglib} at tight Cartesian tolerance (\texttt{symprec=1e-4}\,\AA) so exact supercells and conventional cells unify without collapsing slightly distorted polymorphs (such as $2$-site tetragonal \texttt{JVASP-103217} vs.\ $1$-site cubic Sb), followed by Niggli reduction. From this reduced cell, MatSeal hashes: (1) reduced formula and primitive site count; (2) sorted lattice lengths ($0.001\,\text{\AA}$ default; $0.01\,\text{\AA}$ optional), sorted angles ($0.1^\circ$), and cell volume ($0.1\,\text{\AA}^3$); (3) sorted element-labeled minimum-image pairwise distances ($0.001\,\text{\AA}$ default; $0.01\,\text{\AA}$ optional); and (4) the \texttt{spglib} international spacegroup number (up to $64$ sites at \texttt{symprec=1e-3}). Physical property values normalize to canonical SI targets via \texttt{pint} (\texttt{eV}, \texttt{eV/atom}, \texttt{GPa}, and \texttt{g/cm$^3$}, quantized to $6$ decimals).
+
+\paragraph{Chiral handedness checks.}
+Whenever \texttt{spg\_number} is $0$ ($>64$ sites) or belongs to the $65$ chiral Sohncke space groups, MatSeal builds an $SE(3)$-invariant signed handedness multiset. For each site, it selects nearest neighbors up to $24$ candidates and expands the shell until a natural radial gap ($>0.05\,\text{\AA}$ across $6$ to $12$ neighbors) avoids cutting symmetric shells mid-tie. Ordered neighbor triplets $(v_a, v_b, v_c)$ separated strictly beyond floating-point noise ($>0.01\,\text{\AA}$ difference in radial or cross-neighbor distances, or distinct species) emit $\operatorname{sgn}(\det(v_a, v_b, v_c))$ whenever $|\det| \ge 0.1\,\text{\AA}^3$. This determinant stays invariant under $SO(3)$ rotations ($\det R = +1$) while flipping sign under mirror reflections ($\det M = -1$).
 
 \subsection{RFC 6962 Trees and Redacted Subset Export}
-Canonical record digests form binary Merkle trees with RFC 6962~\cite{laurie2013rfc6962} domain prefixes (\texttt{0x00} leaf, \texttt{0x01} node; odd trailing nodes promoted without duplication). After \texttt{matseal sign-dataset} signs the root and \texttt{tree\_size}, \texttt{matseal export-subset --formula F} strips non-matching entries and exports a redacted JSON containing only matching records, their $O(\log N)$ inclusion proofs, and the signed root envelope, which recipients validate via \texttt{matseal verify-subset}. Importantly, standard Merkle inclusion proofs certify \emph{membership and integrity} of every disclosed row against the signed root; proving \emph{query completeness} (that no matching entries were omitted) requires sorted-formula commitments or signed per-formula counts, noted in Section~\ref{sec:limits}.
+\paragraph{Redacted Merkle subset proofs.}
+Canonical record digests form binary Merkle trees with RFC 6962~\cite{laurie2013rfc6962} domain prefixes (\texttt{0x00} for leaves, \texttt{0x01} for internal nodes; odd trailing nodes are promoted without duplication). After \texttt{matseal sign-dataset} signs the root and \texttt{tree\_size}, running \texttt{matseal export-subset -\/-formula F} strips non-matching records and outputs a redacted JSON containing only matching rows, their $O(\log N)$ inclusion proofs, and the signed root envelope. Recipients verify this subset offline via \texttt{matseal verify-subset}. Standard inclusion proofs certify \emph{membership and integrity} of every disclosed row against the signed root; proving \emph{query completeness} (that no matching entries were omitted) requires sorted-formula commitments or signed per-formula counts, discussed in Section~\ref{sec:limits}.
 
 \subsection{NIST FIPS 204 Signing and Zero-Pickle MBOM}
-Envelopes prepend \texttt{MATSEAL-FIPS204-V1\textbackslash x00} to canonical sorted JSON and sign under \texttt{ML-DSA-44/65/87}~\cite{nist2024fips204} with SHA-256 \texttt{key\_id} binding and dual verification (\texttt{pqcrypto} C bindings or pure-Python \texttt{mldsa}). Model tensors serialize strictly via \texttt{safetensors} (zero \texttt{pickle}); \texttt{load\_verified\_tensors} validates the ML-DSA signature, weights SHA-256, optional \texttt{calibrator.json} SHA-256, dataset Merkle root, and exact tensor names, shapes, and dtypes prior to memory mapping.
-
-\section{Empirical Audit and Tool Benchmarks}
-
-\subsection{Invariance, Chirality, and 93,902-Crystal Audit}
-Table~\ref{tab:canon_audit} reports reproducible ablations executed via \texttt{scripts/reproduce\_paper.py} across $1{,}000$ JARVIS-DFT-3D CIF/POSCAR round-trips, $812$ supercells (structures with $\le 20$ sites tiled $2\times 1\times 1$), constructed chiral/conventional controls, and all $93{,}902$ JARVIS-DFT-3D structures. At $0.001\,\text{\AA}$, \texttt{matseal-struct-v4} achieves $99.8\%$ ($998/1{,}000$) CIF/POSCAR invariance (the $2$ misses reflect $10^{-9}\,\text{\AA}$ CIF serialization jitter landing on exact $0.0005\,\text{\AA}$ rounding boundaries), $100.0\%$ ($812/812$) supercell invariance, $7/7$ constructed chirality and primitive-cell checks ($P2_1$, $P2_12_12_1$, $P3_121/P3_221$, distorted $96$-site quartz mirror, conventional vs.\ primitive FCC Au, $2\times 2\times 2$ quartz, and achiral negative control), and $0$ cross-spacegroup collisions across all $93{,}902$ structures ($1{,}393$ same-spacegroup colliding buckets spanning $2{,}917$ entries; auditing all $1{,}393$ buckets confirms identical reduced formula, spacegroup, and primitive site count with $<10^{-3}\,\text{\AA}$ lattice and pair-distance differences: $\max\Delta a=8.8\times 10^{-4}\,\text{\AA}$, $307$ buckets between $10^{-4}$ and $10^{-3}\,\text{\AA}$, and $\max\Delta d=7.6\times 10^{-4}\,\text{\AA}$). Selecting \texttt{decimals=2} ($0.01\,\text{\AA}$) lifts CIF/POSCAR invariance to $100.0\%$ ($1{,}000/1{,}000$) with $0$ cross-spacegroup collisions while merging $1{,}047$ additional same-spacegroup pairs differing below $0.01\,\text{\AA}$ ($2{,}440$ buckets total).
+\paragraph{Post-quantum envelopes and MBOMs.}
+Signed envelopes prepend \texttt{MATSEAL-FIPS204-V1\textbackslash x00} to canonical sorted JSON and sign under \texttt{ML-DSA-44}, \texttt{ML-DSA-65}, or \texttt{ML-DSA-87}~\cite{nist2024fips204} with SHA-256 \texttt{key\_id} binding and dual verification (\texttt{pqcrypto} C bindings or pure-Python \texttt{mldsa}). Model tensors serialize exclusively via \texttt{safetensors} with zero \texttt{pickle} usage. Prior to memory mapping weights, \texttt{load\_verified\_tensors} validates the ML-DSA signature, weights SHA-256, optional \texttt{calibrator.json} SHA-256, expected dataset Merkle root, and every tensor name, shape, and dtype.
 
 \begin{table*}[t]
 \centering
-\caption{Reproducible canonicalization ablation across $1{,}000$ JARVIS CIF/POSCAR pairs, $812$ $2\times 1\times 1$ supercells, constructed chiral controls ($P2_1$, $P2_12_12_1$, $P3_121/P3_221$, $>64$-site mirror), and all $93{,}902$ NIST JARVIS-DFT-3D structures.}
+\caption{Canonicalization ablation across $1{,}000$ JARVIS CIF/POSCAR pairs, $812$ $2\times 1\times 1$ supercells, constructed chiral controls ($P2_1$, $P2_12_12_1$, $P3_121/P3_221$, $>64$-site mirror), and all $93{,}902$ NIST JARVIS-DFT-3D crystals.}
 \label{tab:canon_audit}
 \resizebox{0.98\textwidth}{!}{%
 \begin{tabular}{lccccc}
@@ -149,16 +222,6 @@ Dist.\ $0.001\,\text{\AA}$ + \texttt{spglib} $\le 32$ (\texttt{v3}) & $99.1\%$ (
 \end{tabular}%
 }
 \end{table*}
-
-\subsection{Integrity Correctness, Baselines, and PQC Scaling}
-Across $7{,}069$ combined records ($5{,}000$ JARVIS-DFT-3D crystals plus $2{,}069$ Foundry-ML experimental band gaps) in \textbf{MatPoisonBench}, we evaluate benign transformations and post-signing integrity correctness checks against a real ML-DSA-signed monolithic raw SHA-256 baseline:
-\begin{itemize}
-  \item \textbf{Benign invariance ($n=100$ each):} Signed monolithic SHA-256 breaks ($0\%$ preserved) on both CIF/POSCAR/unit conversions and $2\times 1\times 1$ supercells; \textbf{MatSeal} preserves $100\%$ ($100/100$) in both suites.
-  \item \textbf{Post-signing subset correctness (A1--A3, $n=100$ each):} On isolated disclosed records ($+0.05\,\text{eV}$ label edit, \texttt{eV/meV} unit swap, Merkle sibling splice), monolithic archive SHA-256 cannot validate redacted rows without the full unmodified archive ($0/100$ subset-verifiable), whereas \textbf{MatSeal} rejects $100/100$ ($100\%$) post-signing mutations against the signed Merkle root.
-  \item \textbf{Checkpoint/sidecar binding (A4, $n=20$):} A signed weights-only SHA-256 detects $7/20$ ($35\%$) corruptions (strictly raw weight-byte edits) and misses sidecar \texttt{calibrator.json} tampering and dataset-root swaps ($13/20$); \textbf{MatSeal} MBOM verification rejects $20/20$ ($100\%$).
-\end{itemize}
-
-At $N=5{,}000$ records, Merkle tree construction takes $4.13\,\text{ms}$ and single inclusion proofs verify in $0.049\,\text{ms}$ ($13$ steps, $1{,}526\,\text{B}$ JSON). Scaling across all $93{,}902$ JARVIS-DFT-3D crystals completes in $490.07\,\text{s}$ ($5.22\,\text{ms/crystal}$), builds the $17$-level tree in $154.34\,\text{ms}$, verifies single proofs in $2.499\,\text{ms}$ ($1{,}930\,\text{B}$), and keeps ML-DSA overhead constant (Table~\ref{tab:pqc_scale}).
 
 \begin{table*}[t]
 \centering
@@ -181,46 +244,68 @@ $N=93{,}902$ & $154.34\,\text{ms}$ & $2.499\,\text{ms}$ ($17$ steps) & \texttt{M
 }
 \end{table*}
 
+\section{Empirical Audit and Tool Benchmarks}
+
+\subsection{Invariance, Chirality, and 93,902-Crystal Audit}
+Table~\ref{tab:canon_audit} reports reproducible ablations executed via \texttt{scripts/reproduce\_paper.py} across $1{,}000$ JARVIS-DFT-3D CIF/POSCAR round-trips, $812$ supercells (structures with $\le 20$ sites tiled $2\times 1\times 1$), constructed chiral and conventional controls, and all $93{,}902$ JARVIS-DFT-3D structures. At $0.001\,\text{\AA}$, \texttt{matseal-struct-v4} achieves $99.8\%$ ($998/1{,}000$) CIF/POSCAR invariance; the $2$ misses occur when $10^{-9}\,\text{\AA}$ CIF export jitter lands on exact $0.0005\,\text{\AA}$ rounding boundaries. It achieves $100.0\%$ ($812/812$) supercell invariance and passes $7/7$ constructed chirality and primitive-cell checks ($P2_1$, $P2_12_12_1$, $P3_121/P3_221$, a distorted $96$-site quartz mirror, conventional vs.\ primitive FCC Au, $2\times 2\times 2$ quartz, and an achiral negative control). Across all $93{,}902$ structures, it yields $0$ cross-spacegroup collisions and $1{,}393$ same-spacegroup colliding buckets spanning $2{,}917$ entries. Auditing all $1{,}393$ buckets confirms identical reduced formula, spacegroup, and primitive site count with $<10^{-3}\,\text{\AA}$ lattice and pair-distance differences ($\max\Delta a=8.8\times 10^{-4}\,\text{\AA}$, $307$ buckets between $10^{-4}$ and $10^{-3}\,\text{\AA}$, and $\max\Delta d=7.6\times 10^{-4}\,\text{\AA}$). Using \texttt{decimals=2} ($0.01\,\text{\AA}$) lifts CIF/POSCAR invariance to $100.0\%$ ($1{,}000/1{,}000$) with $0$ cross-spacegroup collisions while merging $1{,}047$ additional same-spacegroup pairs below $0.01\,\text{\AA}$ ($2{,}440$ buckets total).
+
+\paragraph{Comparison to pairwise and continuous baselines.}
+Why not use \texttt{pymatgen.StructureMatcher}~\cite{ong2013pymatgen} or Pointwise Distance Distributions (PDD)~\cite{widdowson2022pdd} directly inside Merkle trees? \texttt{StructureMatcher} is a pairwise geometric matcher rather than a deterministic hash key. Searching or deduplicating across $N$ crystals requires $O(N^2)$ pairwise comparisons rather than $O(\log N)$ Merkle tree verification, and it produces no fixed byte string for content addressing. Conversely, PDD offers stronger theoretical completeness for periodic point sets, yet comparing two PDD descriptors relies on continuous Earth Mover's Distance tolerances rather than exact byte equality. \texttt{matseal-struct-v4} intentionally trades PDD's formal completeness for fast deterministic content addressing ($5.22\,\text{ms/crystal}$) while achieving $0$ cross-spacegroup collisions on JARVIS-DFT-3D.
+
+\subsection{Integrity Correctness, Baselines, and PQC Scaling}
+Across $7{,}069$ combined records ($5{,}000$ JARVIS-DFT-3D crystals plus $2{,}069$ Foundry-ML experimental band gaps) in \textbf{MatPoisonBench}, we compare benign repackaging and post-signing tampering checks against an ML-DSA-signed monolithic raw-SHA-256 baseline:
+\begin{itemize}
+  \item \textbf{Benign invariance ($n=100$ each):} Signed monolithic SHA-256 breaks ($0\%$ preserved) on CIF/POSCAR/unit conversions and $2\times 1\times 1$ supercells, whereas \textbf{MatSeal} preserves $100\%$ ($100/100$) in both suites.
+  \item \textbf{Post-signing subset correctness (A1 to A3, $n=100$ each):} On isolated disclosed records ($+0.05\,\text{eV}$ label edit, \texttt{eV/meV} unit swap, and Merkle sibling splice), monolithic archive SHA-256 cannot validate redacted rows without the full unmodified archive ($0/100$ subset-verifiable). \textbf{MatSeal} rejects $100/100$ ($100\%$) post-signing mutations against the signed Merkle root.
+  \item \textbf{Checkpoint/sidecar binding (A4, $n=20$):} A signed weights-only SHA-256 catches $7/20$ ($35\%$) attacks (strictly raw weight-byte edits) and misses $13/20$ sidecar \texttt{calibrator.json} modifications and dataset-root swaps. \textbf{MatSeal} MBOM verification rejects $20/20$ ($100\%$).
+\end{itemize}
+
+At $N=5{,}000$ records, Merkle tree construction takes $4.13\,\text{ms}$ and single inclusion proofs verify in $0.049\,\text{ms}$ ($13$ steps, $1{,}526\,\text{B}$ JSON). Scaling across all $93{,}902$ JARVIS-DFT-3D crystals finishes canonicalization in $490.07\,\text{s}$ ($5.22\,\text{ms/crystal}$), builds the $17$-level Merkle tree in $154.34\,\text{ms}$, verifies single inclusion proofs in $2.499\,\text{ms}$ ($1{,}930\,\text{B}$), and keeps ML-DSA signing and verification constant (Table~\ref{tab:pqc_scale}).
+
 \subsection{Crystal GNN Sealing and Conformal Fragility}
-\begin{table*}[t]
+We converted and sealed all three trained \texttt{MatGraphVerify} \texttt{CrystalPlausibilityGNN} checkpoints~\cite{xie2018cgcnn,vovk2005conformal,romano2019conformalized} (\texttt{checkpoint}, \texttt{seed7}, \texttt{seed13}, $42$ tensors each) from PyTorch \texttt{.pt} ($1{,}142{,}661\,\text{B}$) into \texttt{safetensors} ($1{,}131{,}624\,\text{B}$, $10{,}124\,\text{B}$ MBOM), confirming $0.0$ maximum absolute tensor error and $1.36$ to $3.00\,\text{ms}$ full verification via \texttt{pqcrypto} ($10.64$ to $13.42\,\text{ms}$ via pure-Python \texttt{mldsa}).
+
+\begin{table}[t]
 \centering
-\caption{Downstream \texttt{CrystalPlausibilityGNN} MAE and split-conformal coverage across $500$ calibration / $500$ test JARVIS crystals ($\alpha=0.05$).}
+\caption{Downstream \texttt{CrystalPlausibilityGNN} MAE and split-conformal coverage across $500$ calibration and $500$ test JARVIS crystals ($\alpha=0.05$).}
 \label{tab:gnn_poison}
-\small
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
 Regime & MAE (eV) & Coverage & Width (eV) & \textbf{MatSeal} \\
 \midrule
 Clean verified split & $0.3353$ & $95.0\%$ & $1.4215$ & Verified ($3.00\,\text{ms}$) \\
-$10\%$ non-zero \texttt{eV}$\rightarrow$\texttt{meV} spoof & $0.3353$ & $100.0\%$ & $\mathbf{1{,}974.75}$ & Blocked ($100\%$) \\
+$10\%$ \texttt{eV}$\rightarrow$\texttt{meV} spoof & $0.3353$ & $100.0\%$ & $\mathbf{1{,}974.75}$ & Blocked ($100\%$) \\
 Silent \texttt{calibrator.json} tamper & $0.3353$ & $\mathbf{66.8\%}$ & $0.3554$ & Blocked ($100\%$) \\
-Head weight corruption ($-35\%$) & $\mathbf{0.6446}$ & $\mathbf{42.4\%}$ & $1.4284$ & Blocked ($100\%$) \\
+Head weight corrupt ($-35\%$) & $\mathbf{0.6446}$ & $\mathbf{42.4\%}$ & $1.4284$ & Blocked ($100\%$) \\
 \bottomrule
-\end{tabular}
-\end{table*}
+\end{tabular}%
+}
+\end{table}
 
-We converted and sealed all three trained \texttt{MatGraphVerify} \texttt{CrystalPlausibilityGNN} checkpoints~\cite{xie2018cgcnn,vovk2005conformal,romano2019conformalized} (\texttt{checkpoint}, \texttt{seed7}, \texttt{seed13}, $42$ tensors each) from PyTorch \texttt{.pt} ($1{,}142{,}661\,\text{B}$) into \texttt{safetensors} ($1{,}131{,}624\,\text{B}$, $10{,}124\,\text{B}$ MBOM), verifying $0.0$ maximum absolute tensor error and $1.36$ to $3.00\,\text{ms}$ full verification via \texttt{pqcrypto} ($10.64$ to $13.42\,\text{ms}$ via pure-Python \texttt{mldsa}). Evaluating the primary checkpoint across $1{,}000$ JARVIS-DFT-3D crystals ($500$ calibration, $500$ test, $\alpha=0.05$; Table~\ref{tab:gnn_poison}) shows that converting $10\%$ ($50/500$) of non-zero calibration targets ($E_g > 0.05\,\text{eV}$) from \texttt{eV} to \texttt{meV} inflates $\hat{q}$ from $1.6236$ to $2{,}255.48$ (mean interval width $1{,}974.75\,\text{eV}$), tampering \texttt{calibrator.json} ($0.25\times$) drops coverage from $95.0\%$ to $66.8\%$, and $-35\%$ head-weight corruption doubles test MAE to $0.6446\,\text{eV}$ and collapses coverage to $42.4\%$. All three failures are blocked pre-inference by \textbf{MatSeal}.
+Evaluating the primary checkpoint across $1{,}000$ JARVIS-DFT-3D crystals ($500$ calibration, $500$ test, $\alpha=0.05$; Table~\ref{tab:gnn_poison}) shows three failure modes under unauthenticated deployment. Converting $10\%$ ($50/500$) of non-zero calibration targets ($E_g > 0.05\,\text{eV}$) from \texttt{eV} to \texttt{meV} inflates $\hat{q}$ from $1.6236$ to $2{,}255.48$ (mean interval width $1{,}974.75\,\text{eV}$). Tampering \texttt{calibrator.json} ($0.25\times$) drops coverage from $95.0\%$ to $66.8\%$. Finally, $-35\%$ head-weight corruption doubles test MAE to $0.6446\,\text{eV}$ and collapses coverage to $42.4\%$. \textbf{MatSeal} blocks all three failures prior to inference.
 
-\onecolumn
+\FloatBarrier
 
 \section{Scope, Crystallographic Caveats, and Limitations}
 \label{sec:limits}
 Several technical boundaries should be noted explicitly:
 \begin{enumerate}
   \item \textbf{Post-signing scope:} Cryptographic verification binds records and models from signing forward; pre-signing data errors require domain plausibility validation before sealing.
-  \item \textbf{Descriptor completeness:} While \texttt{matseal-struct-v4} exhibits $0$ cross-spacegroup collisions across $93{,}902$ JARVIS crystals and separates chiral mirrors on isotropic Sohncke cells via signed tetrahedra, sorted minimum-image pairwise distances plus local handedness remain a discrete geometric fingerprint rather than a continuous or mathematically complete crystal isomorphism invariant such as Pointwise Distance Distributions~\cite{widdowson2022pdd} (omitting periodic self-images in $1$-site cells and theoretically permitting homometric collisions). In addition, local-shell handedness ($6$--$12$ neighbors) can cancel in strongly anisotropic or layered Sohncke cells when antiparallel in-plane lattice translations ($\pm a, \pm b$) saturate the shell before off-plane chiral atoms enter.
-  \item \textbf{Inclusion vs.\ completeness:} \texttt{export-subset} proves that disclosed rows are authentic members of a signed tree without leaking unrelated records, but standard unordered RFC 6962 proofs alone do not prove that no matching rows were omitted.
-  \item \textbf{Unit scope:} Canonical SI targets via \texttt{pint} cover band gap ($\text{eV}$), formation energy ($\text{eV/atom}$), bulk modulus ($\text{GPa}$), and density ($\text{g/cm}^3$); custom schemas pass through stripped unit labels.
+  \item \textbf{Descriptor completeness:} Although \texttt{matseal-\allowbreak struct-v4} shows $0$ cross-spacegroup collisions across $93{,}902$ JARVIS crystals and separates chiral mirrors on isotropic Sohncke cells via signed tetrahedra, sorted minimum-image pairwise distances plus local handedness form a discrete fingerprint rather than a continuous or complete crystal isomorphism invariant such as Pointwise Distance Distributions~\cite{widdowson2022pdd} (omitting periodic self-images in $1$-site cells and theoretically permitting homometric collisions). Local-shell handedness ($6$ to $12$ neighbors) can also cancel in strongly anisotropic or layered Sohncke cells when antiparallel in-plane lattice translations ($\pm a, \pm b$) saturate the shell before off-plane chiral atoms enter.
+  \item \textbf{Inclusion vs.\ completeness:} \texttt{export-subset} proves that disclosed rows belong to a signed tree without revealing unrelated entries, but standard unordered RFC 6962 proofs alone do not prove that no matching rows were omitted.
+  \item \textbf{Unit scope:} Canonical SI normalization via \texttt{pint} covers band gap ($\text{eV}$), formation energy ($\text{eV/atom}$), bulk modulus ($\text{GPa}$), and density ($\text{g/cm}^3$); custom schemas pass through stripped unit labels.
 \end{enumerate}
 
 \section{Conclusion}
 \textbf{MatSeal} provides an open-source, post-quantum provenance layer for materials informatics datasets, calibrated crystal GNN weights, and conformal uncertainty metadata. By unifying tight primitive-cell and Niggli canonicalization, $SE(3)$-invariant chiral handedness checks, RFC 6962 redacted subset export, NIST FIPS 204 ML-DSA envelopes, and zero-pickle \texttt{safetensors} MBOMs, \textbf{MatSeal} enforces verifiable post-signing provenance across format conversions and model deployment with millisecond verification latency.
 
-\section*{Code and Reproducibility Availability}
+\section*{Code and Reproducibility}
 The \textbf{MatSeal} package (\texttt{pip install matseal}), test suite, \texttt{scripts/reproduce\_paper.py} (\texttt{make reproduce}), and JSON reports are available at \url{https://github.com/bl3ck/matseal} under the MIT License, alongside \textbf{MatGraphVerify} checkpoints and datasets at \url{https://github.com/bl3ck/matgraphverify}.
 
-\clearpage
+{\footnotesize
 \bibliographystyle{plain}
 \bibliography{references}
+}
 
 \end{document}
