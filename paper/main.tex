@@ -21,13 +21,9 @@
 \definecolor{msInk}{HTML}{1E293B}
 \definecolor{msSlate}{HTML}{475569}
 \definecolor{msPaper}{HTML}{FFFFFF}
-\definecolor{msStone}{HTML}{F8F8F6}
+\definecolor{msMutedFill}{HTML}{F1F5F9}
 \definecolor{msAccentEdge}{HTML}{2B4C7E}
-\definecolor{msAccentFill}{HTML}{F3F6FA}
-\definecolor{msOkEdge}{HTML}{1E6B52}
-\definecolor{msOkFill}{HTML}{F2F8F5}
-\definecolor{msWarnEdge}{HTML}{9B2C2C}
-\definecolor{msWarnFill}{HTML}{FDF3F3}
+\definecolor{msAccentFill}{HTML}{EFF4FA}
 
 \title{\textbf{MatSeal}: An Open-Source Tool for Post-Quantum Provenance, Primitive-Cell Crystal Merkle Proofs, and Zero-Pickle Model Sealing}
 \author{
@@ -59,7 +55,7 @@
 \end{abstract}
 \end{minipage}
 \end{center}
-\vspace{1.0em}
+\vspace{0.55em}
 \end{@twocolumnfalse}
 ]
 
@@ -97,8 +93,8 @@ We state our threat-model boundary explicitly upfront: cryptographic hashing and
   pqcbox/.style={basebox, draw=msAccentEdge, fill=msAccentFill, line width=0.95pt},
   outbox/.style={basebox, draw=msInk, fill=msPaper, line width=0.85pt},
   minibox/.style={rounded corners=2.5pt, line width=0.65pt, align=center, inner xsep=4.5pt, inner ysep=3.5pt, font=\scriptsize\sffamily},
-  okbox/.style={minibox, draw=msOkEdge, fill=msOkFill, line width=0.85pt},
-  warnbox/.style={minibox, draw=msWarnEdge, fill=msWarnFill, line width=0.85pt},
+  okbox/.style={minibox, draw=msAccentEdge, fill=msAccentFill, line width=0.9pt},
+  warnbox/.style={minibox, draw=msInk, fill=msMutedFill, dashed, line width=0.9pt},
   fwd/.style={->, line width=0.8pt, draw=msInk}
 ]
 
@@ -124,9 +120,9 @@ We state our threat-model boundary explicitly upfront: cryptographic hashing and
 \draw[fwd] (pqc) -- (mbom);
 
 \begin{scope}[on background layer]
-  \node[draw=msSlate!55, dashed, rounded corners=4pt, fill=msStone, fit=(canon)(merkle), inner sep=5pt,
+  \node[draw=msSlate!55, dashed, rounded corners=4pt, fill=msMutedFill!65, fit=(canon)(merkle), inner sep=5pt,
         label={[font=\scriptsize\sffamily\bfseries, text=msSlate, yshift=1pt]above:Physical \& Merkle Canonicalization}] (bgcanon) {};
-  \node[draw=msAccentEdge!55, dashed, rounded corners=4pt, fill=msAccentFill!65, fit=(pqc), inner sep=5pt,
+  \node[draw=msAccentEdge!65, dashed, rounded corners=4pt, fill=msAccentFill!75, fit=(pqc), inner sep=5pt,
         label={[font=\scriptsize\sffamily\bfseries, text=msAccentEdge, yshift=1pt]above:Post-Quantum Root}] (bgpqc) {};
 \end{scope}
 
@@ -134,13 +130,13 @@ We state our threat-model boundary explicitly upfront: cryptographic hashing and
   {(a) End-to-End Provenance Pipeline};
 
 % Panel (b)
-\coordinate (pbTop) at ($(raw.south west)+(0,-0.80cm)$);
+\coordinate (pbTop) at ($(raw.south west)+(0,-0.66cm)$);
 \node[anchor=north west, font=\footnotesize\sffamily\bfseries, text=msInk] (pbTitle) at (pbTop)
   {(b) Worked Input/Output Guarantees};
 
 % Left worked example: CIF vs POSCAR
 \node[minibox, draw=msSlate, fill=msPaper, text width=2.70cm, minimum height=10.5mm, anchor=north west] (exCif)
-  at ($(pbTitle.south west)+(0.12cm,-0.20cm)$)
+  at ($(pbTitle.south west)+(0.12cm,-0.16cm)$)
   {\textbf{CIF Export}\\ {\scriptsize $\alpha$-quartz $\text{SiO}_2$ ($P3_121$)}\\ {\scriptsize Raw: \texttt{71b29d79...}}};
 
 \node[minibox, draw=msSlate, fill=msPaper, text width=2.70cm, minimum height=10.5mm, below=2.5mm of exCif] (exPos)
@@ -151,34 +147,34 @@ We state our threat-model boundary explicitly upfront: cryptographic hashing and
   {\textbf{\texttt{matseal-struct-v4}}\\ {\scriptsize Same leaf digest:}\\ {\scriptsize \texttt{f99adacf40fb...}}};
 
 \node[okbox, text width=2.35cm, minimum height=12mm, right=4.5mm of exHash] (exOk)
-  {\textbf{Verified}\\ {\scriptsize $O(\log N)$ Merkle proof}\\ {\scriptsize + ML-DSA root}};
+  {\textbf{[PASS] Verified}\\ {\scriptsize $O(\log N)$ Merkle proof}\\ {\scriptsize + ML-DSA root}};
 
 \draw[fwd] (exCif.east) -- (exHash.west);
 \draw[fwd] (exPos.east) -- (exHash.west);
 \draw[fwd] (exHash.east) -- (exOk.west);
 
 % Right worked example: Tampered calibrator (top-aligned with exCif)
-\node[minibox, draw=msSlate, fill=msPaper, text width=2.85cm, minimum height=10.5mm, anchor=north west] (exWt)
-  at ($(exOk.east |- exCif.north)+(0.75cm,0)$)
+\node[minibox, draw=msSlate, fill=msPaper, text width=2.95cm, minimum height=10.5mm, anchor=north west] (exWt)
+  at ($(exOk.east |- exCif.north)+(0.70cm,0)$)
   {\textbf{\texttt{model.safetensors}}\\ {\scriptsize $42$ tensors (zero pickle)}\\ {\scriptsize Clean MAE $0.3353\,\text{eV}$}};
 
-\node[warnbox, text width=2.85cm, minimum height=10.5mm, below=2.5mm of exWt] (exCal)
-  {\textbf{\texttt{calibrator.json}}\\ {\scriptsize $10\%$ \texttt{eV}$\rightarrow$\texttt{meV} spoof}\\ {\scriptsize Width: $1{,}974.75\,\text{eV}$}};
+\node[warnbox, text width=2.95cm, minimum height=10.5mm, below=2.5mm of exWt] (exCal)
+  {\textbf{[SPOOF] \texttt{calibrator.json}}\\ {\scriptsize $10\%$ \texttt{eV}$\rightarrow$\texttt{meV} spoof}\\ {\scriptsize Width: $1{,}974.75\,\text{eV}$}};
 
 \node[minibox, draw=msAccentEdge, fill=msAccentFill, text width=2.35cm, minimum height=12mm, anchor=west] (exMbom)
-  at ($(exWt.east)!0.5!(exCal.east)+(0.45cm,0)$)
+  at ($(exWt.east)!0.5!(exCal.east)+(0.42cm,0)$)
   {\textbf{MBOM Guard}\\ {\scriptsize \texttt{calibrator\_sha256}}\\ {\scriptsize \& root binding check}};
 
-\node[warnbox, text width=2.55cm, minimum height=12mm, right=4.5mm of exMbom] (exBlock)
-  {\textbf{Blocked Pre-Inference}\\ {\scriptsize In $1.36$ to $3.00\,\text{ms}$}\\ {\scriptsize Stops $66.8\%$ cov.\ drop}};
+\node[warnbox, text width=2.65cm, minimum height=12mm, right=4.2mm of exMbom] (exBlock)
+  {\textbf{[BLOCKED] Pre-Inf.}\\ {\scriptsize In $1.36$ to $3.00\,\text{ms}$}\\ {\scriptsize Stops $66.8\%$ cov.\ drop}};
 
 \draw[fwd] (exWt.east) -- (exMbom.west);
 \draw[fwd] (exCal.east) -- (exMbom.west);
 \draw[fwd] (exMbom.east) -- (exBlock.west);
 
 \begin{scope}[on background layer]
-  \node[draw=msSlate!45, rounded corners=4pt, fill=msStone, fit=(exCif)(exPos)(exHash)(exOk), inner sep=5pt] (pbLeft) {};
-  \node[draw=msSlate!45, rounded corners=4pt, fill=msStone, fit=(exWt)(exCal)(exMbom)(exBlock), inner sep=5pt] (pbRight) {};
+  \node[draw=msSlate!45, rounded corners=4pt, fill=msMutedFill!55, fit=(exCif)(exPos)(exHash)(exOk), inner sep=5pt] (pbLeft) {};
+  \node[draw=msSlate!45, rounded corners=4pt, fill=msMutedFill!55, fit=(exWt)(exCal)(exMbom)(exBlock), inner sep=5pt] (pbRight) {};
 \end{scope}
 
 \end{tikzpicture}%
