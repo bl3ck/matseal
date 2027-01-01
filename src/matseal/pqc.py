@@ -20,7 +20,12 @@ from pydantic import BaseModel, Field
 PqcAlgorithm = Literal["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
 VerifyBackend = Literal["auto", "pqcrypto", "mldsa"]
 
-_DOMAIN_TAG = b"MATSEAL-FIPS204-V1\x00"
+# V1 envelopes sign only the payload, so their ``signed_at`` is not authenticated.
+# V2 envelopes also sign the header. V1 remains verifiable but is no longer produced.
+ENVELOPE_V1 = "matseal-envelope-v1"
+ENVELOPE_V2 = "matseal-envelope-v2"
+_DOMAIN_TAG_V1 = b"MATSEAL-FIPS204-V1\x00"
+_DOMAIN_TAG_V2 = b"MATSEAL-FIPS204-V2\x00"
 
 _PQCRYPTO_MAP = {
     "ML-DSA-44": _d44,
@@ -48,13 +53,22 @@ class KeyPair:
 class SignedEnvelope(BaseModel):
     """Domain-separated FIPS 204 signed JSON envelope."""
 
-    envelope_version: str = Field(default="matseal-envelope-v1")
+    envelope_version: str = Field(default=ENVELOPE_V1)
     algorithm: PqcAlgorithm
     key_id: str
     signed_at: str
     payload_sha256: str
     payload: dict[str, Any]
     signature_b64: str
+
+    @property
+    def authenticated_signed_at(self) -> str | None:
+        """Return ``signed_at`` if this envelope version signs it, otherwise ``None``.
+
+        Only meaningful after ``verify_envelope`` succeeds. It is the signer's own claim,
+        not an independent trusted timestamp.
+        """
+        return self.signed_at if self.envelope_version == ENVELOPE_V2 else None
 
 
 def _b64e(raw: bytes) -> str:
@@ -67,6 +81,29 @@ def _b64d(encoded: str) -> bytes:
 
 def _canonical_json_bytes(obj: Any) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+
+
+def _signing_input(
+    *,
+    envelope_version: str,
+    algorithm: str,
+    key_id: str,
+    signed_at: str,
+    payload: dict[str, Any],
+) -> bytes:
+    if envelope_version == ENVELOPE_V1:
+        return _DOMAIN_TAG_V1 + _canonical_json_bytes(payload)
+    if envelope_version == ENVELOPE_V2:
+        return _DOMAIN_TAG_V2 + _canonical_json_bytes(
+            {
+                "envelope_version": envelope_version,
+                "algorithm": algorithm,
+                "key_id": key_id,
+                "signed_at": signed_at,
+                "payload": payload,
+            }
+        )
+    raise ValueError(f"Unsupported envelope version: {envelope_version}")
 
 
 def _compute_key_id(algorithm: str, public_key: bytes) -> str:
@@ -144,13 +181,21 @@ def sign_envelope(
 
     payload_bytes = _canonical_json_bytes(payload)
     payload_sha256 = hashlib.sha256(payload_bytes).hexdigest()
-    signing_input = _DOMAIN_TAG + payload_bytes
+    signed_at = datetime.now(UTC).isoformat()
+    signing_input = _signing_input(
+        envelope_version=ENVELOPE_V2,
+        algorithm=keypair.algorithm,
+        key_id=keypair.key_id,
+        signed_at=signed_at,
+        payload=payload,
+    )
     sig = mod.sign(keypair.secret_key, signing_input)
 
     return SignedEnvelope(
+        envelope_version=ENVELOPE_V2,
         algorithm=keypair.algorithm,
         key_id=keypair.key_id,
-        signed_at=datetime.now(UTC).isoformat(),
+        signed_at=signed_at,
         payload_sha256=payload_sha256,
         payload=payload,
         signature_b64=_b64e(sig),
@@ -183,7 +228,16 @@ def verify_envelope(
         return False
 
     sig = _b64d(env.signature_b64)
-    signing_input = _DOMAIN_TAG + payload_bytes
+    try:
+        signing_input = _signing_input(
+            envelope_version=env.envelope_version,
+            algorithm=env.algorithm,
+            key_id=env.key_id,
+            signed_at=env.signed_at,
+            payload=env.payload,
+        )
+    except ValueError:
+        return False
 
     if backend in ("auto", "pqcrypto"):
         mod = _PQCRYPTO_MAP.get(env.algorithm)

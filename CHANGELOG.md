@@ -9,6 +9,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 Changes merged to `main` are tracked automatically on [GitHub Releases](https://github.com/bl3ck/matseal/releases) as `vX.Y.Z-rc.N` pre-releases and consolidated into final release notes upon promotion.
 
+### Security
+- `verify-subset` rejects forged leaf positions, wrong tree sizes, and duplicate rows.
+- `signed_at` and the envelope header are now signed (`matseal-envelope-v2`).
+- Dataset leaves are salted so subset exports do not reveal guessable hidden records (`matseal-dataset-v2`).
+
+### Changed
+- **Breaking:** crystal digests use `matseal-struct-v5`, which keeps lattice angles paired with their axes, and records use `matseal-canonical-v2`. Default digests differ from `0.2.x`. Existing bundles still verify, and legacy digests can be recomputed with `structure_schema="matseal-struct-v4"`.
+
 ## [0.2.1] - 2026-12-23
 
 ### Fixed

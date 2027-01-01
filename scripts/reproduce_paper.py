@@ -24,6 +24,7 @@ from matseal.bench import (
     run_scale_bench,
 )
 from matseal.canonical import (
+    STRUCT_V4,
     _symmetry_number,
     _to_primitive_niggli,
     canonicalize_structure,
@@ -182,7 +183,14 @@ def _chiral_pair_checks(hash_fn: Any) -> dict[str, bool]:
         achiral.lattice, achiral.species, [[-c for c in f] for f in achiral.frac_coords]
     )
 
+    # Triclinic cells that differ only in which angle lies between which axes
+    tri_a, tri_b = (
+        Structure(Lattice.from_parameters(4, 5, 6, *angles), ["Po"], [[0, 0, 0]])
+        for angles in ((76, 81, 87), (87, 81, 76))
+    )
+
     return {
+        "angle_axis_pairing_separated": hash_fn(tri_a) != hash_fn(tri_b),
         "p21_mirror_separated": hash_fn(s_p21_r) != hash_fn(s_p21_l),
         "p212121_mirror_separated": hash_fn(s_p212121_r) != hash_fn(s_p212121_l),
         "quartz_p3121_p3221_separated": hash_fn(q_r) != hash_fn(q_l),
@@ -203,8 +211,10 @@ def _audit_corpus_chunk(
     audit_schemes = {
         "v2_dist_001A": lambda s: _hash_v2_distance(s, decimals=2),
         "v3_dist_0001A_spglib32": _hash_v3_spglib32,
-        "v4_prim_se3_0001A": lambda s: canonicalize_structure(s, decimals=3),
-        "v4_prim_se3_001A": lambda s: canonicalize_structure(s, decimals=2),
+        "v4_prim_se3_0001A": lambda s: canonicalize_structure(s, decimals=3, schema=STRUCT_V4),
+        "v5_prim_se3_0001A": lambda s: canonicalize_structure(s, decimals=3),
+        "v4_prim_se3_001A": lambda s: canonicalize_structure(s, decimals=2, schema=STRUCT_V4),
+        "v5_prim_se3_001A": lambda s: canonicalize_structure(s, decimals=2),
     }
     rows_out: list[tuple[str, str, int, dict[str, str], dict[str, float]]] = []
     timings: dict[str, float] = dict.fromkeys(audit_schemes, 0.0)
@@ -243,8 +253,10 @@ def run_canonical_audit(
         "v1_niggli_frac": _hash_v1_niggli_fractional,
         "v2_dist_001A": lambda s: _hash_v2_distance(s, decimals=2),
         "v3_dist_0001A_spglib32": _hash_v3_spglib32,
-        "v4_prim_se3_0001A": lambda s: canonicalize_structure(s, decimals=3),
-        "v4_prim_se3_001A": lambda s: canonicalize_structure(s, decimals=2),
+        "v4_prim_se3_0001A": lambda s: canonicalize_structure(s, decimals=3, schema=STRUCT_V4),
+        "v5_prim_se3_0001A": lambda s: canonicalize_structure(s, decimals=3),
+        "v4_prim_se3_001A": lambda s: canonicalize_structure(s, decimals=2, schema=STRUCT_V4),
+        "v5_prim_se3_001A": lambda s: canonicalize_structure(s, decimals=2),
     }
 
     invariance_summary: dict[str, Any] = {}
@@ -293,6 +305,8 @@ def run_canonical_audit(
             "v3_dist_0001A_spglib32",
             "v4_prim_se3_0001A",
             "v4_prim_se3_001A",
+            "v5_prim_se3_0001A",
+            "v5_prim_se3_001A",
         )
         buckets: dict[str, dict[str, list[tuple[str, str, int]]]] = {
             k: defaultdict(list) for k in audit_names

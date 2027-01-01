@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import stat
+from itertools import permutations
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +15,7 @@ from safetensors.numpy import save_file as save_safetensors_numpy
 
 from matseal.bench import BenchReport, generate_synthetic_records, run_poison_bench
 from matseal.canonical import (
+    STRUCT_V4,
     _symmetry_number,
     canonical_digest,
     canonicalize_record,
@@ -25,9 +28,13 @@ from matseal.merkle import (
     ProofStep,
     build_merkle_tree,
     generate_proof,
+    salted_leaf_digest,
     verify_proof,
 )
 from matseal.pqc import (
+    _DOMAIN_TAG_V1,
+    _PQCRYPTO_MAP,
+    ENVELOPE_V1,
     PqcAlgorithm,
     generate_keypair,
     load_public_key,
@@ -679,3 +686,163 @@ def test_torch_like_tensor_duck_typing(tmp_path: Path) -> None:
     )
     _, loaded = load_verified_tensors(manifest_path, kp.public_key)
     np.testing.assert_allclose(loaded["convs.0.weight"], expected_w)
+
+
+def test_merkle_proof_position_is_bound_to_index_and_tree_size() -> None:
+    for size in range(1, 34):
+        leaves = [f"{i:064x}" for i in range(size)]
+        tree = build_merkle_tree(leaves)
+        for idx, leaf in enumerate(leaves):
+            proof = generate_proof(tree, idx, leaf)
+            assert verify_proof(proof, tree.root_hex, expected_tree_size=size)
+            assert not verify_proof(proof, tree.root_hex, expected_tree_size=size + 1)
+            for wrong in range(-1, size + 2):
+                if wrong != idx:
+                    moved = proof.model_copy(update={"leaf_index": wrong})
+                    assert not verify_proof(moved, tree.root_hex, expected_tree_size=size)
+
+
+@pytest.mark.parametrize(
+    "tamper", ["none", "entry_index", "both_indices", "tree_size", "duplicate"]
+)
+def test_verify_subset_rejects_forged_positions_and_duplicates(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], tamper: str
+) -> None:
+    assert cli_main(["keygen", "--out-dir", str(tmp_path), "--prefix", "k"]) == 0
+    records = tmp_path / "records.json"
+    records.write_text(
+        json.dumps(
+            [
+                {"formula": f, "property_type": "band_gap", "value": v, "unit": "eV"}
+                for f, v in [("Fe2O3", 2.1), ("GaAs", 1.42), ("SiC", 2.36)]
+            ]
+        ),
+        encoding="utf-8",
+    )
+    path = tmp_path / "bundle.json"
+    sign_args = ["--records", str(records), "--secret-key", str(tmp_path / "k.sk.json")]
+    assert cli_main(["sign-dataset", *sign_args, "--out", str(path)]) == 0
+
+    bundle = json.loads(path.read_text(encoding="utf-8"))
+    entry = bundle["records"][0]
+    if tamper in {"entry_index", "both_indices"}:
+        entry["leaf_index"] = 1
+    if tamper == "both_indices":
+        entry["proof"]["leaf_index"] = 1
+    if tamper == "tree_size":
+        entry["proof"]["tree_size"] = 4
+    if tamper == "duplicate":
+        bundle["records"].append(entry)
+    path.write_text(json.dumps(bundle), encoding="utf-8")
+
+    verify_args = ["--bundle", str(path), "--public-key", str(tmp_path / "k.pk.json")]
+    assert cli_main(["verify-subset", *verify_args]) == (0 if tamper == "none" else 1)
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize("backend", ["pqcrypto", "mldsa"])
+def test_envelope_header_is_signed(backend: str) -> None:
+    kp = generate_keypair("ML-DSA-65")
+    env = sign_envelope({"merkle_root": "ab" * 32}, kp)
+    assert verify_envelope(env, kp.public_key, backend=backend)
+    assert env.authenticated_signed_at == env.signed_at
+    for change in (
+        {"signed_at": "1999-01-01T00:00:00+00:00"},
+        {"envelope_version": ENVELOPE_V1},
+        {"envelope_version": "matseal-envelope-v99"},
+    ):
+        assert not verify_envelope(env.model_copy(update=change), kp.public_key, backend=backend)
+
+
+def test_legacy_v1_envelope_verifies_without_authenticated_date() -> None:
+    kp = generate_keypair("ML-DSA-65")
+    env = sign_envelope({"count": 3}, kp)
+    legacy_sig = _PQCRYPTO_MAP[kp.algorithm].sign(kp.secret_key, _DOMAIN_TAG_V1 + b'{"count":3}')
+    legacy = env.model_copy(
+        update={
+            "envelope_version": ENVELOPE_V1,
+            "signature_b64": __import__("base64").b64encode(legacy_sig).decode("ascii"),
+        }
+    )
+    assert verify_envelope(legacy, kp.public_key)
+    assert legacy.authenticated_signed_at is None
+
+
+def test_subset_export_does_not_expose_guessable_sibling(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hidden = {"formula": "GaAs", "property_type": "band_gap", "value": 1.42, "unit": "eV"}
+    shown = {"formula": "Fe2O3", "property_type": "band_gap", "value": 2.1, "unit": "eV"}
+    records = tmp_path / "records.json"
+    records.write_text(json.dumps([shown, hidden]), encoding="utf-8")
+    full, subset = tmp_path / "full.json", tmp_path / "subset.json"
+    secret, public = tmp_path / "k.sk.json", tmp_path / "k.pk.json"
+    assert cli_main(["keygen", "--out-dir", str(tmp_path), "--prefix", "k"]) == 0
+    sign_args = ["--records", str(records), "--secret-key", str(secret), "--out", str(full)]
+    assert cli_main(["sign-dataset", *sign_args]) == 0
+    export_args = ["--bundle", str(full), "--formula", "Fe2O3", "--out", str(subset)]
+    assert cli_main(["export-subset", *export_args]) == 0
+
+    hidden_entry = json.loads(full.read_text(encoding="utf-8"))["records"][1]
+    text = subset.read_text(encoding="utf-8")
+    assert hidden_entry["salt"] not in text
+    assert hidden_entry["leaf_digest"] not in text
+
+    # A correct guess of the hidden record must not match the sibling hash in the proof.
+    bundle = json.loads(text)
+    sibling = bundle["records"][0]["proof"]["steps"][0]["sibling_hex"]
+    guess = bytes.fromhex(canonical_digest(hidden))
+    assert hashlib.sha256(b"\x00" + guess).hexdigest() != sibling
+
+    verify_args = ["verify-subset", "--bundle", str(subset), "--public-key", str(public)]
+    assert cli_main(verify_args) == 0
+    for salt in (None, "00" * 32, "00"):
+        bundle["records"][0]["salt"] = salt
+        subset.write_text(json.dumps(bundle), encoding="utf-8")
+        assert cli_main(verify_args) == 1
+    capsys.readouterr()
+
+
+def test_salted_leaf_digest_requires_full_length_inputs() -> None:
+    digest = "ab" * 32
+    assert salted_leaf_digest(digest, "01" * 32) != salted_leaf_digest(digest, "02" * 32)
+    with pytest.raises(ValueError, match="32 bytes"):
+        salted_leaf_digest(digest, "01")
+
+
+def test_lattice_angles_stay_paired_with_axes() -> None:
+    cells = [
+        Structure(Lattice.from_parameters(4, 5, 6, *angles), ["Po"], [[0, 0, 0]])
+        for angles in permutations((76, 81, 87))
+    ]
+    assert len({canonicalize_structure(c) for c in cells}) == 6
+    assert len({canonicalize_structure(c, schema=STRUCT_V4) for c in cells}) == 1  # legacy bug
+
+    # Relabelling the axes of one lattice describes the same crystal.
+    m = cells[0].lattice.matrix
+    for order in permutations(range(3)):
+        relabelled = Structure(Lattice(m[list(order)]), ["Po"], [[0, 0, 0]])
+        assert canonicalize_structure(relabelled) == canonicalize_structure(cells[0])
+
+
+def test_legacy_digests_are_unchanged_from_0_2_2() -> None:
+    struct = _sample_structure()
+    record = {
+        "formula": "Fe2O3",
+        "property_type": "band_gap",
+        "value": 2.1,
+        "unit": "eV",
+        "structure": struct.as_dict(),
+    }
+    legacy = canonicalize_record(record, structure_schema=STRUCT_V4)
+    assert (
+        legacy.structure_digest
+        == "a16995d630e8ee87285028a4b33b8468f43b1484be1da886c79199056800eee4"
+    )
+    assert (
+        canonical_digest(legacy)
+        == "b85c35b30b9f4fe2735c2058e4254110645b93b7b890e0cb67758ebb2033b797"
+    )
+    assert canonical_digest(record) != canonical_digest(legacy)
+    with pytest.raises(ValueError, match="cannot carry structure_schema"):
+        canonical_digest(legacy.model_copy(update={"structure_schema": "forged"}))

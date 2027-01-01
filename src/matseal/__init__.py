@@ -23,6 +23,8 @@ from matseal.merkle import (
     ProofStep,
     build_merkle_tree,
     generate_proof,
+    generate_salt,
+    salted_leaf_digest,
     verify_proof,
 )
 from matseal.pqc import (
@@ -84,6 +86,7 @@ __all__ = [
     "canonicalize_structure",
     "generate_keypair",
     "generate_proof",
+    "generate_salt",
     "load_public_key",
     "load_secret_key",
     "load_verified_tensors",
@@ -91,6 +94,7 @@ __all__ = [
     "run_benchmark_suite",
     "run_poison_bench",
     "run_scale_bench",
+    "salted_leaf_digest",
     "save_keypair",
     "seal_tensors",
     "sign_envelope",

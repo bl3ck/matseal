@@ -12,10 +12,10 @@ Materials research groups routinely convert crystal structures between CIF, POSC
 
 **MatSeal** solves this in four parts:
 
-1. **Format- and Cell-Invariant Crystal Hashing (`matseal.canonical`):** Reduces each crystal to a primitive Niggli cell (`spglib`), hashes pairwise distances and chiral handedness (`matseal-struct-v4`), and normalizes units via `pint` (`99.8%` CIF/POSCAR match at `0.001 A`, `100.0%` at `0.01 A`, `100.0%` across `812` supercells, and `0` cross-spacegroup collisions across all `93,902` NIST JARVIS-DFT-3D crystals).
-2. **Merkle Subset Proofs (`matseal.merkle`):** Packs canonical digests into an RFC 6962 binary Merkle tree (`0x00` leaf / `0x01` internal node) so custodians can run `export-subset` for one chemical formula with compact `O(log N)` proofs instead of sharing private records.
-3. **NIST FIPS 204 Post-Quantum Signatures (`matseal.pqc`):** Signs dataset and model manifests with ML-DSA-44, ML-DSA-65, or ML-DSA-87 (`pqcrypto` or pure-Python `mldsa`).
-4. **Zero-Pickle Model Manifests (`matseal.weights`):** Saves weights in `safetensors` (zero `pickle`) and binds tensor shapes, dtypes, `calibrator.json`, and the dataset Merkle root inside a signed Model Bill of Materials (MBOM). On `7,069` `MatPoisonBench` records, MatSeal blocks `100%` of post-signing unit spoofs, calibration tampering, and weight corruption in `1.36` to `3.00 ms`.
+1. **Format- and Cell-Invariant Crystal Hashing (`matseal.canonical`):** Reduces each crystal to a primitive Niggli cell (`spglib`), pairs lattice lengths with their opposite angles, hashes pairwise distances and chiral handedness (`matseal-struct-v5`), and normalizes units via `pint` (the earlier `v4` corpus audit achieved `99.8%` CIF/POSCAR match at `0.001 A`, `100.0%` at `0.01 A`, `100.0%` across `812` supercells, and `0` cross-spacegroup collisions across all `93,902` NIST JARVIS-DFT-3D crystals).
+2. **Merkle Subset Proofs (`matseal.merkle`):** Packs salted canonical digests (`matseal-dataset-v2`) into an RFC 6962 binary Merkle tree (`0x00` leaf / `0x01` internal node) so custodians can run `export-subset` for one chemical formula with position-bound `O(log N)` proofs without leaking hidden records.
+3. **NIST FIPS 204 Post-Quantum Signatures (`matseal.pqc`):** Signs full envelope headers (`matseal-envelope-v2`, including `signed_at`), dataset manifests, and model manifests with ML-DSA-44, ML-DSA-65, or ML-DSA-87 (`pqcrypto` or pure-Python `mldsa`).
+4. **Zero-Pickle Model Manifests (`matseal.weights`):** Saves weights in `safetensors` (zero `pickle`) and binds tensor shapes, dtypes, `calibrator.json`, and the dataset Merkle root inside a signed Model Bill of Materials (MBOM). On `7,069` `MatPoisonBench` records (`v4` baseline), MatSeal blocks `100%` of post-signing unit spoofs, calibration tampering, and weight corruption in `1.36` to `3.00 ms`.
 
 Scope note: MatSeal checks integrity **after** a dataset or model is signed. Catching physics or unit errors present **before** signing is handled by domain checks such as `MatGraphVerify`.
 
@@ -82,6 +82,19 @@ matseal verify-model \
 # 7. Run MatPoisonBench evaluation (or full paper audit via make reproduce)
 make bench
 ```
+
+### Format Versions
+
+| Format | Current | Still verifiable | Why it changed |
+| :--- | :--- | :--- | :--- |
+| Crystal digest | `matseal-struct-v5` | `v4` | Keeps each lattice angle paired with its axis |
+| Record | `matseal-canonical-v2` | `v1` | Records which crystal digest version was used |
+| Dataset bundle | `matseal-dataset-v2` | `v1` | Salts each leaf so exports do not leak hidden records |
+| Envelope | `matseal-envelope-v2` | `v1` | Signs `signed_at` and the rest of the header |
+
+New digests, bundles, and signatures cannot be verified by MatSeal `0.2.x`. Existing bundles still verify, but v1 bundles keep their original limits: `signed_at` is not authenticated (reported as `null`), and subset exports made from them can still leak guessable neighbouring records. Re-sign the source data to get the new protections. Because salts are random, signing the same data twice gives different Merkle roots.
+
+`signed_at` is the signer's own claim, not a trusted timestamp. The saved reports and paper were produced with `matseal-struct-v4`.
 
 ## Python API (PyTorch and Conformal GNNs)
 
